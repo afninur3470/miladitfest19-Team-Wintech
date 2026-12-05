@@ -17,11 +17,13 @@ class MitraController extends Controller
 
     public const REFUND_COMPLETED_MESSAGE = 'pengembalian dana anda sudah berhasil dilakukan mohon untuk di cek kembali, terima kasih';
 
+    // Deteksi kolom pemilik toko agar kompatibel dengan skema owner_id maupun user_id
     private function ownerColumn(): string
     {
         return Schema::hasColumn('stores', 'owner_id') ? 'owner_id' : 'user_id';
     }
 
+    // Pastikan kolom payment_methods tersedia di tabel stores
     private function ensurePaymentMethodsColumn(): bool
     {
         if (!Schema::hasTable('stores')) {
@@ -43,6 +45,7 @@ class MitraController extends Controller
         return Schema::hasColumn('stores', 'payment_methods');
     }
 
+    // Pastikan kolom status refund tersedia di tabel orders
     private function ensureOrderRefundColumns(): void
     {
         if (!Schema::hasTable('orders')) {
@@ -52,7 +55,7 @@ class MitraController extends Controller
         try {
             DB::statement("ALTER TABLE `orders` MODIFY COLUMN `status` VARCHAR(40) NOT NULL DEFAULT 'pending'");
         } catch (\Throwable $e) {
-            // Abaikan jika sudah VARCHAR atau tidak diizinkan
+            // Abaikan jika kolom sudah bertipe VARCHAR atau tidak diizinkan
         }
 
         Schema::table('orders', function (Blueprint $table) {
@@ -68,6 +71,7 @@ class MitraController extends Controller
         });
     }
 
+    // Pastikan tabel pesan penolakan & refund tersedia
     private function ensureRejectMessagesTable(): bool
     {
         if (Schema::hasTable('order_reject_messages')) {
@@ -90,6 +94,7 @@ class MitraController extends Controller
         return Schema::hasTable('order_reject_messages');
     }
 
+    // Batalkan otomatis pesanan COD jika lewat 5 menit belum dikonfirmasi
     private function cancelExpiredCodOrders(?int $storeId = null): void
     {
         if (!Schema::hasTable('orders')) {
@@ -113,6 +118,7 @@ class MitraController extends Controller
         ]);
     }
 
+    // Batasi akses unduh dokumen PDF maksimal 10 menit demi privasi pelanggan
     private function isPdfExpiredForPrivacy($createdAt): bool
     {
         if (empty($createdAt)) {
@@ -251,6 +257,7 @@ class MitraController extends Controller
         return $defaults;
     }
 
+    // Hitung ringkasan total pendapatan (hari, minggu, bulan, tahun)
     private function buildSalesSummary($orders): array
     {
         $now = Carbon::now();
@@ -295,6 +302,7 @@ class MitraController extends Controller
         ];
     }
 
+    // Susun data grafik pendapatan untuk Chart.js
     private function buildSalesChartData($orders): array
     {
         $now = Carbon::now();
@@ -425,6 +433,7 @@ class MitraController extends Controller
 
         $paymentConfig = $this->loadStorePaymentConfig($store);
 
+        // Ambil pesanan khusus milik toko Mitra ini saja
         $orders = $store
             ? DB::table('orders')
                 ->leftJoin('users', 'orders.customer_id', '=', 'users.id')
@@ -543,6 +552,7 @@ class MitraController extends Controller
             return back()->with('success', "Pesanan {$order->order_code} diterima dan masuk antrean cetak.");
         }
 
+        // Jika ditolak dan sudah dibayar, buka sesi chat refund otomatis 10 menit
         $now = now();
         $updateOrder = [
             'status' => 'rejected',

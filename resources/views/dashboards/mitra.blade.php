@@ -120,7 +120,7 @@
                     <span>KitaPrint <span class="text-[#059669]">Express</span></span>
                 </a>
                 <span class="hidden md:inline-flex items-center bg-yellow-bright/25 text-[#064E3B] border border-amber-300/80 text-xs font-bold px-2.5 py-0.5 rounded-full truncate">
-                    {{ auth()->user()->name }} &bull; <span class="font-mono-tech ml-1">MITRA</span>
+                    {{ auth()->user()->name }} • <span class="font-mono-tech ml-1">MITRA</span>
                 </span>
             </div>
 
@@ -142,12 +142,38 @@
         $currentStore = $store ?? null;
         $isStoreOpen = !empty($currentStore->is_open);
         $ordersCollection = $orders ?? collect();
+        $nonCodMethods = ['qris', 'dana', 'ovo', 'shopeepay'];
         $activeStatuses = ['pending', 'pending_payment', 'paid', 'process', 'processing', 'diproses', 'sudah_dijemput_kurir', 'sedang_diantar'];
-        $activeOrders = $ordersCollection->filter(function ($o) use ($activeStatuses) {
-            return in_array(strtolower((string) ($o->status ?? '')), $activeStatuses, true);
+
+        // Pesanan ditolak yang pembayarannya digital & belum selesai refund TETAP di Antrean Aktif
+        $isPendingRefundOrder = function ($o) use ($nonCodMethods): bool {
+            if (strtolower((string) ($o->status ?? '')) !== 'rejected') {
+                return false;
+            }
+            $payMethod = strtolower((string) ($o->payment_method ?? 'cod'));
+            $isDigitalPaid = in_array($payMethod, $nonCodMethods, true) || !empty($o->payment_proof);
+            $refundStatus = strtolower((string) ($o->refund_status_val ?? ($o->refund_status ?? 'waiting_refund')));
+
+            return $isDigitalPaid && $refundStatus !== 'completed';
+        };
+
+        $activeOrders = $ordersCollection->filter(function ($o) use ($activeStatuses, $isPendingRefundOrder) {
+            $status = strtolower((string) ($o->status ?? ''));
+            return in_array($status, $activeStatuses, true) || $isPendingRefundOrder($o);
         });
-        $queueOrders = $ordersCollection->whereIn('status', ['pending', 'pending_payment', 'paid']);
-        $historyOrders = $ordersCollection->whereIn('status', ['completed', 'rejected']);
+
+        // Riwayat hanya berisi completed, rejected COD, atau rejected digital yang refund-nya sudah completed
+        $historyOrders = $ordersCollection->filter(function ($o) use ($isPendingRefundOrder) {
+            $status = strtolower((string) ($o->status ?? ''));
+            if ($status === 'completed') {
+                return true;
+            }
+            if ($status === 'rejected') {
+                return !$isPendingRefundOrder($o);
+            }
+            return false;
+        });
+
         $pricingsCollection = $pricings ?? collect();
         $reviewsCollection = $storeReviews ?? collect();
         $avgRatingValue = (float) ($averageStoreRating ?? ($currentStore->rating ?? 0));
@@ -194,14 +220,14 @@
                 <div class="space-y-2">
                     <div class="inline-flex items-center gap-2 bg-yellow-bright text-[#064E3B] font-mono-tech text-[11px] font-extrabold px-3 py-1 rounded-full shadow-2xs">
                         <span>DASBOR MITRA</span>
-                        <span>&bull;</span>
-                        <span>PRODUKSI &amp; PENDAPATAN GERAI</span>
+                        <span>•</span>
+                        <span>PRODUKSI & PENDAPATAN GERAI</span>
                     </div>
                     <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
                         {{ $currentStore->name ?? 'Gerai Fotokopi Mitra' }}
                     </h1>
                     <p class="text-xs sm:text-sm text-emerald-50/95 max-w-2xl">
-                        Kelola toko, gambar QRIS &amp; nomor pembayaran, tarif cetak, konfirmasi pesanan masuk, lihat riwayat &amp; ulasan customer, dan pantau total pendapatan penjualan.
+                        Kelola toko, gambar QRIS & nomor pembayaran, tarif cetak, konfirmasi pesanan masuk, lihat riwayat & ulasan customer, dan pantau total pendapatan penjualan.
                     </p>
                 </div>
 
@@ -235,7 +261,7 @@
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#065F46] bg-surface-muted px-2 py-0.5 rounded-md">
-                            Kelola Toko &amp; Harga
+                            Kelola Toko & Harga
                         </span>
                         @if($currentStore)
                             <span class="font-mono-tech text-[10px] font-extrabold px-2 py-0.5 rounded-md {{ $isStoreOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700' }}">
@@ -260,7 +286,7 @@
                             {{ $activeOrders->count() }}
                         </div>
                         <div class="mt-1.5 text-xs font-semibold text-amber-700 truncate">
-                            Konfirmasi cetak &rarr;
+                            Konfirmasi cetak →
                         </div>
                     </div>
                     <div class="w-11 h-11 rounded-2xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shrink-0 shadow-2xs">
@@ -278,7 +304,7 @@
                             {{ $historyOrders->count() }}
                         </div>
                         <div class="mt-1.5 text-xs font-semibold text-amber-700 truncate">
-                            Lihat riwayat &rarr;
+                            Lihat riwayat →
                         </div>
                     </div>
                     <div class="w-11 h-11 rounded-2xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shrink-0 shadow-2xs">
@@ -292,17 +318,17 @@
 
                 <button type="button" onclick="openMitraMenu('ulasan')" class="text-left bg-white hover:bg-gradient-to-br hover:from-white hover:to-amber-50/60 rounded-2xl p-5 border border-amber-300/80 shadow-xs hover:shadow-sm transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-between gap-3 cursor-pointer">
                     <div class="min-w-0">
-                        <div class="text-xs font-bold text-[#065F46] truncate">Rating &amp; Ulasan</div>
+                        <div class="text-xs font-bold text-[#065F46] truncate">Rating & Ulasan</div>
                         <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-ink mt-1 flex items-center gap-1.5">
-                            <span class="text-amber-500">&#9733;</span>
+                            <span class="text-amber-500">★</span>
                             <span>{{ number_format($avgRatingValue, 1) }}</span>
                         </div>
                         <div class="mt-1.5 text-xs font-semibold text-amber-700 truncate">
-                            {{ $reviewsCollection->count() }} ulasan masuk &rarr;
+                            {{ $reviewsCollection->count() }} ulasan masuk →
                         </div>
                     </div>
                     <div class="w-11 h-11 rounded-2xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shrink-0 shadow-2xs font-mono-tech font-extrabold text-lg">
-                        &#9733;
+                        ★
                     </div>
                 </button>
             </div>
@@ -312,13 +338,13 @@
         @if(session('success'))
             <div class="flex items-center justify-between bg-white border-l-4 border-[#10B981] text-emerald-950 px-5 py-3.5 rounded-xl border border-slate-200/80 text-sm font-medium">
                 <span>{{ session('success') }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
         @if($errors->any())
             <div class="flex items-center justify-between bg-white border-l-4 border-rose-500 text-rose-900 px-5 py-3.5 rounded-xl border border-rose-200 text-sm font-medium">
                 <span>{{ $errors->first() }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
 
@@ -327,17 +353,17 @@
             <div class="pb-3 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
                 <div>
                     <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
-                        Kelola Toko &amp; Harga
+                        Kelola Toko & Harga
                     </span>
                     <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                        Atur Status Buka/Tutup, Tarif A4/A5 (B/W &amp; Warna), Jilid &amp; Tujuan Pembayaran
+                        Atur Status Buka/Tutup, Tarif A4/A5 (B/W & Warna), Jilid & Tujuan Pembayaran
                     </h2>
                 </div>
             </div>
 
             <div class="bg-amber-50/60 border border-amber-300/80 rounded-2xl p-4 sm:p-5 space-y-4">
                 <div>
-                    <h3 class="font-display font-extrabold text-sm text-[#064E3B]">Metode Pembayaran, Gambar QRIS &amp; Nomor Tujuan Gerai</h3>
+                    <h3 class="font-display font-extrabold text-sm text-[#064E3B]">Metode Pembayaran, Gambar QRIS & Nomor Tujuan Gerai</h3>
                     <p class="text-xs text-ink-muted mt-0.5">
                         Centang metode pembayaran yang aktif, unggah gambar QRIS gerai, serta isi nomor tujuan DANA/OVO/ShopeePay untuk customer.
                     </p>
@@ -401,7 +427,7 @@
 
                     <div class="flex justify-end">
                         <button type="submit" class="bg-yellow-bright hover:brightness-105 active:scale-[0.98] text-[#064E3B] font-extrabold px-4 py-2 rounded-xl text-xs shadow-2xs transition-all cursor-pointer">
-                            Simpan Pembayaran &amp; QRIS
+                            Simpan Pembayaran & QRIS
                         </button>
                     </div>
                 </form>
@@ -448,7 +474,7 @@
                     @forelse ($pricingsCollection as $price)
                         <div class="flex items-center justify-between gap-2 bg-white px-3.5 py-2 rounded-lg border border-slate-200/70 text-xs">
                             <span class="font-semibold text-ink">
-                                {{ $price->paper_size }} &bull; {{ $price->color_mode === 'bw' ? 'B/W (Hitam Putih)' : 'Warna' }} ({{ $price->print_side === 'single' ? '1 Sisi' : '2 Sisi' }})
+                                {{ $price->paper_size }} • {{ $price->color_mode === 'bw' ? 'B/W (Hitam Putih)' : 'Warna' }} ({{ $price->print_side === 'single' ? '1 Sisi' : '2 Sisi' }})
                             </span>
                             <span class="font-mono-tech font-bold text-[#065F46] shrink-0">
                                 Rp{{ number_format($price->price_per_page, 0, ',', '.') }}/hal
@@ -490,119 +516,42 @@
             </div>
         </section>
 
-        <!-- CABANG 2: ANTREAN CETAK & PESANAN AKTIF -->
+        <!-- CABANG 2: ANTREAN CETAK & PESANAN AKTIF (TERMASUK PESANAN DITOLAK YANG BELUM REFUND) -->
         <section id="panel-cetak" class="mitra-panel hidden bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-5">
             <div class="pb-3 border-b border-slate-100">
                 <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-surface-muted px-2.5 py-1 rounded-md">
-                    Antrean Cetak &amp; Pesanan Aktif
+                    Antrean Cetak & Pesanan Aktif
                 </span>
                 <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                    Konfirmasi Pesanan Masuk &amp; Unduh PDF (Batas Privasi 10 Menit)
+                    Konfirmasi Pesanan Masuk, Unduh PDF & Penyelesaian Refund
                 </h2>
                 <p class="text-xs text-ink-muted mt-0.5">
-                    Pesanan yang berstatus proses, sudah dijemput, atau sedang diantar masuk ke pesanan aktif. Pesanan yang sudah completed atau rejected masuk ke Riwayat Pesanan.
+                    Pesanan yang ditolak dan belum selesai pengembalian dananya tetap berada di sini. Setelah toko menekan tombol Dana Refund Sudah Selesai, pesanan akan otomatis masuk ke Riwayat Pesanan.
                 </p>
             </div>
 
             <div class="space-y-3">
                 @forelse ($activeOrders as $order)
                     @php
-                        $isCod = strtolower((string) ($order->payment_method ?? 'cod')) === 'cod';
+                        $paymentMethod = strtolower((string) ($order->payment_method ?? 'cod'));
                         $isQueueOrder = in_array(strtolower((string) $order->status), ['pending', 'pending_payment', 'paid'], true);
+                        $isWaitingRefund = $isPendingRefundOrder($order);
+                        $rejectMsgs = $order->reject_messages ?? collect();
+                        $responseDeadlineIso = $order->response_deadline_iso ?? (
+                            !empty($order->created_at)
+                                ? \Illuminate\Support\Carbon::parse($order->created_at)->addMinutes(10)->toIso8601String()
+                                : null
+                        );
                     @endphp
-                    <div class="bg-surface border border-slate-200/90 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div class="space-y-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono-tech font-bold text-[#065F46]">{{ $order->order_code }}</span>
-                                <span class="text-xs font-semibold text-ink">&bull; {{ $order->customer_name ?? 'Konsumen' }}</span>
-                                <span class="text-[11px] font-semibold text-ink-muted">
-                                    ({{ ($order->delivery_type ?? 'self_pickup') === 'courier' ? 'Serah Terima Kurir' : 'Pemesan Self-Pick' }})
-                                </span>
-                                <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                                    {{ strtoupper($order->payment_method ?? 'COD') }}
-                                </span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-3 text-xs">
-                                <span class="font-mono-tech font-bold text-ink">
-                                    Nilai Cetak: Rp{{ number_format($order->print_subtotal ?? $order->total_amount, 0, ',', '.') }}
-                                </span>
-                                @if(!empty($order->file_path))
-                                    @if(!empty($order->pdf_expired))
-                                        <span class="font-mono-tech text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded">
-                                            🔒 PDF Terkunci (&gt; 10 Menit)
-                                        </span>
-                                    @else
-                                        <a href="{{ route('mitra.orders.document', $order->id) }}" target="_blank" class="font-bold text-[#059669] hover:underline">
-                                            Unduh PDF ({{ $order->original_filename ?? 'Dokumen' }}) &darr;
-                                        </a>
-                                    @endif
-                                @endif
-                                @if(!empty($order->payment_proof_url))
-                                    <a href="{{ $order->payment_proof_url }}" target="_blank" class="font-bold text-amber-700 hover:underline">
-                                        Lihat Bukti Bayar &rarr;
-                                    </a>
-                                @endif
-                            </div>
-                            @if($isCod && !empty($order->cod_deadline_iso))
-                                <div class="text-[11px] font-mono-tech font-bold text-amber-800" data-cod-deadline="{{ $order->cod_deadline_iso }}">
-                                    Batas konfirmasi COD: 5 menit sejak pesanan masuk
-                                </div>
-                            @endif
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono-tech inline-block bg-yellow-bright text-[#064E3B] px-2.5 py-1 rounded-full text-xs font-extrabold uppercase">
-                                {{ str_replace('_', ' ', $order->status) }}
-                            </span>
-
-                            @if($isQueueOrder)
-                                <form action="{{ route('mitra.orders.confirm', $order->id) }}" method="POST" class="flex items-center gap-1.5">
-                                    @csrf
-                                    <button type="submit" name="action" value="accept" class="bg-[#065F46] hover:bg-[#059669] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer">
-                                        Terima
-                                    </button>
-                                    <button type="submit" name="action" value="reject" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer">
-                                        Tolak
-                                    </button>
-                                </form>
-                            @endif
-                        </div>
-                    </div>
-                @empty
-                    <div class="p-8 text-center text-ink-muted text-sm bg-surface rounded-xl border border-slate-200/70">
-                        Tidak ada pesanan aktif saat ini.
-                    </div>
-                @endforelse
-            </div>
-        </section>
-
-        <!-- CABANG 3: RIWAYAT PESANAN (HANYA COMPLETED & REJECTED) -->
-        <section id="panel-riwayat" class="mitra-panel hidden bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-5">
-            <div class="pb-3 border-b border-slate-100">
-                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
-                    Riwayat Pesanan
-                </span>
-                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                    Riwayat Pesanan
-                </h2>
-                <p class="text-xs text-ink-muted mt-0.5">
-                    Untuk pesanan yang ditolak, room chat pembatalan disembunyikan dan baru terbuka saat tombol 💬 Lihat Bukti Pembatalan diklik.
-                </p>
-            </div>
-
-            <div class="space-y-3">
-                @forelse ($historyOrders as $order)
-                    @php
-                        $isCod = strtolower((string) ($order->payment_method ?? 'cod')) === 'cod';
-                        $isPaid = !$isCod || !empty($order->payment_proof) || ($order->status === 'paid');
-                        $refundDone = ($order->refund_status_val ?? 'waiting_refund') === 'completed';
-                    @endphp
-                    <div class="bg-surface border border-slate-200/90 rounded-xl p-4 space-y-3">
+                    <div class="bg-surface border {{ $isWaitingRefund ? 'border-rose-300' : 'border-slate-200/90' }} rounded-xl p-4 space-y-3">
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                             <div class="space-y-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-mono-tech font-bold text-[#065F46]">{{ $order->order_code }}</span>
-                                    <span class="text-xs font-semibold text-ink">&bull; {{ $order->customer_name ?? 'Konsumen' }}</span>
+                                    <span class="text-xs font-semibold text-ink">• {{ $order->customer_name ?? 'Konsumen' }}</span>
+                                    <span class="text-[11px] font-semibold text-ink-muted">
+                                        ({{ ($order->delivery_type ?? 'self_pickup') === 'courier' ? 'Serah Terima Kurir' : 'Pemesan Self-Pick' }})
+                                    </span>
                                     <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded">
                                         {{ strtoupper($order->payment_method ?? 'COD') }}
                                     </span>
@@ -614,11 +563,171 @@
                                     @if(!empty($order->file_path))
                                         @if(!empty($order->pdf_expired))
                                             <span class="font-mono-tech text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded">
-                                                🔒 PDF Terkunci (&gt; 10 Menit)
+                                                🔒 PDF Terkunci (> 10 Menit)
                                             </span>
                                         @else
                                             <a href="{{ route('mitra.orders.document', $order->id) }}" target="_blank" class="font-bold text-[#059669] hover:underline">
-                                                Unduh PDF ({{ $order->original_filename ?? 'Dokumen' }}) &darr;
+                                                Unduh PDF ({{ $order->original_filename ?? 'Dokumen' }}) ↓
+                                            </a>
+                                        @endif
+                                    @endif
+                                    @if(!empty($order->payment_proof_url))
+                                        <a href="{{ $order->payment_proof_url }}" target="_blank" class="font-bold text-amber-700 hover:underline">
+                                            Lihat Bukti Bayar →
+                                        </a>
+                                    @endif
+                                </div>
+
+                                @if($isQueueOrder && !empty($responseDeadlineIso))
+                                    <div class="text-[11px] font-mono-tech font-bold text-amber-800" data-response-deadline="{{ $responseDeadlineIso }}">
+                                        Batas respon toko: 10 menit sejak pesanan masuk
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if($isWaitingRefund)
+                                    <span class="font-mono-tech inline-block bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase">
+                                        Ditolak • Menunggu Refund
+                                    </span>
+                                    <button type="button" onclick="toggleCancelChat('cancelChat-{{ $order->id }}')" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer">
+                                        💬 Room Chat Refund
+                                    </button>
+                                @else
+                                    <span class="font-mono-tech inline-block bg-yellow-bright text-[#064E3B] px-2.5 py-1 rounded-full text-xs font-extrabold uppercase">
+                                        {{ str_replace('_', ' ', $order->status) }}
+                                    </span>
+                                @endif
+
+                                @if($isQueueOrder)
+                                    <div class="flex items-center gap-1.5">
+                                        <form action="{{ route('mitra.orders.confirm', $order->id) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" name="action" value="accept" class="bg-[#065F46] hover:bg-[#059669] text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer">
+                                                Terima
+                                            </button>
+                                        </form>
+                                        <button
+                                            type="button"
+                                            onclick="openRejectReasonModal('{{ route('mitra.orders.confirm', $order->id) }}', '{{ $order->order_code }}', '{{ strtoupper($paymentMethod) }}')"
+                                            class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                        >
+                                            Tolak
+                                        </button>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+
+                        <!-- Room Chat Refund Aktif (Langsung Terbuka Setelah Tolak Pesanan) -->
+                        @if($isWaitingRefund)
+                            <div id="cancelChat-{{ $order->id }}" class="hidden bg-white border border-rose-200 rounded-2xl overflow-hidden shadow-xs">
+                                <div class="px-4 py-3 bg-gradient-to-r from-[#064E3B] to-[#059669] text-white flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-8 h-8 rounded-full bg-yellow-bright text-[#064E3B] font-mono-tech text-xs font-extrabold flex items-center justify-center">
+                                            MT
+                                        </span>
+                                        <div>
+                                            <div class="font-display font-extrabold text-xs sm:text-sm">
+                                                Room Chat Refund Mitra • <span class="font-mono-tech">{{ $order->order_code }}</span>
+                                            </div>
+                                            <div class="text-[11px] text-emerald-100">
+                                                Pesanan tetap di Antrean Aktif sampai toko klik tombol Dana Refund Sudah Selesai
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <span class="font-mono-tech text-[10px] font-extrabold uppercase text-[#064E3B] bg-yellow-bright px-3 py-1 rounded-full">
+                                        Menunggu Refund Selesai
+                                    </span>
+                                </div>
+
+                                <div class="p-4 bg-[#F8FAFC] space-y-3 max-h-64 overflow-y-auto text-xs">
+                                    @forelse($rejectMsgs as $msg)
+                                        @php $isFromStore = in_array($msg->sender_role, ['mitra', 'system'], true); @endphp
+                                        <div class="flex flex-col {{ $isFromStore ? 'items-end' : 'items-start' }}">
+                                            <span class="font-mono-tech text-[10px] font-bold text-slate-500 mb-1 px-1">
+                                                {{ $msg->sender_role === 'system' ? 'Sistem' : ($isFromStore ? 'Anda (Toko)' : 'Customer (' . ($order->customer_name ?? 'Pemesan') . ')') }}
+                                            </span>
+                                            <div class="max-w-[85%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl whitespace-pre-line leading-relaxed shadow-2xs {{ $isFromStore ? 'bg-[#065F46] text-white rounded-tr-sm font-medium' : 'bg-white border border-amber-300 text-slate-800 rounded-tl-sm font-semibold' }}">
+                                                {{ $msg->message }}
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <div class="text-xs text-ink-muted text-center py-3">
+                                            Belum ada pesan pembatalan tercatat.
+                                        </div>
+                                    @endforelse
+                                </div>
+
+                                <div class="p-3.5 bg-white border-t border-slate-200 space-y-2.5">
+                                    <form action="{{ route('mitra.orders.reject-message', $order->id) }}" method="POST" class="flex flex-col sm:flex-row gap-2">
+                                        @csrf
+                                        <textarea name="message" rows="2" required placeholder="Kirim pesan ke customer (misal: konfirmasi nomor refund)..." class="flex-1 bg-surface border border-slate-200 focus:border-[#059669] focus:bg-white rounded-xl px-3 py-2 text-xs outline-none"></textarea>
+                                        <button type="submit" class="bg-[#065F46] hover:bg-[#059669] text-white px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer">
+                                            Kirim Pesan
+                                        </button>
+                                    </form>
+
+                                    <form action="{{ route('mitra.orders.refund-complete', $order->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="w-full bg-yellow-bright hover:brightness-105 text-[#064E3B] px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer">
+                                            Dana Refund Sudah Selesai — Pindahkan ke Riwayat
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                @empty
+                    <div class="p-8 text-center text-ink-muted text-sm bg-surface rounded-xl border border-slate-200/70">
+                        Tidak ada pesanan aktif saat ini.
+                    </div>
+                @endforelse
+            </div>
+        </section>
+
+        <!-- CABANG 3: RIWAYAT PESANAN (HANYA COMPLETED & REJECTED YANG SUDAH SELESAI REFUND) -->
+        <section id="panel-riwayat" class="mitra-panel hidden bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-5">
+            <div class="pb-3 border-b border-slate-100">
+                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
+                    Riwayat Pesanan
+                </span>
+                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
+                    Riwayat Pesanan Selesai & Ditolak (Refund Tuntas)
+                </h2>
+                <p class="text-xs text-ink-muted mt-0.5">
+                    Berisi pesanan selesai serta pesanan ditolak yang pengembalian dananya sudah dikonfirmasi selesai oleh toko.
+                </p>
+            </div>
+
+            <div class="space-y-3">
+                @forelse ($historyOrders as $order)
+                    @php
+                        $rejectMsgs = $order->reject_messages ?? collect();
+                    @endphp
+                    <div class="bg-surface border border-slate-200/90 rounded-xl p-4 space-y-3">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono-tech font-bold text-[#065F46]">{{ $order->order_code }}</span>
+                                    <span class="text-xs font-semibold text-ink">• {{ $order->customer_name ?? 'Konsumen' }}</span>
+                                    <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded">
+                                        {{ strtoupper($order->payment_method ?? 'COD') }}
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3 text-xs">
+                                    <span class="font-mono-tech font-bold text-ink">
+                                        Nilai Cetak: Rp{{ number_format($order->print_subtotal ?? $order->total_amount, 0, ',', '.') }}
+                                    </span>
+                                    @if(!empty($order->file_path))
+                                        @if(!empty($order->pdf_expired))
+                                            <span class="font-mono-tech text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded">
+                                                🔒 PDF Terkunci (> 10 Menit)
+                                            </span>
+                                        @else
+                                            <a href="{{ route('mitra.orders.document', $order->id) }}" target="_blank" class="font-bold text-[#059669] hover:underline">
+                                                Unduh PDF ({{ $order->original_filename ?? 'Dokumen' }}) ↓
                                             </a>
                                         @endif
                                     @endif
@@ -630,16 +739,16 @@
                                     {{ str_replace('_', ' ', $order->status) }}
                                 </span>
 
-                                @if($order->status === 'rejected' && $isPaid)
+                                @if($order->status === 'rejected')
                                     <button type="button" onclick="toggleCancelChat('cancelChat-{{ $order->id }}')" class="bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer">
-                                        💬 Lihat Bukti Pembatalan
+                                        💬 Lihat Arsip Pembatalan
                                     </button>
                                 @endif
                             </div>
                         </div>
 
-                        <!-- Room Chat Pembatalan Sisi Mitra -->
-                        @if($order->status === 'rejected' && $isPaid)
+                        <!-- Arsip Room Chat Pembatalan (Sudah Selesai / Ditutup) -->
+                        @if($order->status === 'rejected')
                             <div id="cancelChat-{{ $order->id }}" class="hidden bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
                                 <div class="px-4 py-3 bg-gradient-to-r from-[#064E3B] to-[#059669] text-white flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
@@ -648,61 +757,40 @@
                                         </span>
                                         <div>
                                             <div class="font-display font-extrabold text-xs sm:text-sm">
-                                                Room Chat Pembatalan Mitra &bull; <span class="font-mono-tech">{{ $order->order_code }}</span>
+                                                Arsip Pembatalan • <span class="font-mono-tech">{{ $order->order_code }}</span>
                                             </div>
                                             <div class="text-[11px] text-emerald-100">
-                                                {{ $refundDone ? 'Sesi Selesai & Ditutup' : 'Sudut pandang toko: kirim format pembatalan & konfirmasi penyelesaian' }}
+                                                Proses selesai • Sesi room chat telah berakhir
                                             </div>
                                         </div>
                                     </div>
 
-                                    @if(!$refundDone && !empty($order->refund_deadline_iso))
-                                        <span class="font-mono-tech text-[11px] font-bold text-[#064E3B] bg-yellow-bright px-3 py-1 rounded-full" data-refund-deadline="{{ $order->refund_deadline_iso }}">
-                                            Sisa waktu: 10m 00d
-                                        </span>
-                                    @else
-                                        <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-white/20 text-white px-2.5 py-1 rounded-full">
-                                            Sesi Berakhir
-                                        </span>
-                                    @endif
+                                    <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-white/20 text-white px-2.5 py-1 rounded-full">
+                                        Sesi Berakhir
+                                    </span>
                                 </div>
 
                                 <div class="p-4 bg-[#F8FAFC] space-y-3 max-h-60 overflow-y-auto text-xs">
-                                    @foreach($order->reject_messages as $msg)
-                                        @php $isFromStore = $msg->sender_role === 'mitra'; @endphp
+                                    @forelse($rejectMsgs as $msg)
+                                        @php $isFromStore = in_array($msg->sender_role, ['mitra', 'system'], true); @endphp
                                         <div class="flex flex-col {{ $isFromStore ? 'items-end' : 'items-start' }}">
                                             <span class="font-mono-tech text-[10px] font-bold text-slate-500 mb-1 px-1">
-                                                {{ $isFromStore ? 'Anda (Toko)' : 'Customer (' . ($order->customer_name ?? 'Pemesan') . ')' }}
+                                                {{ $msg->sender_role === 'system' ? 'Sistem' : ($isFromStore ? 'Anda (Toko)' : 'Customer (' . ($order->customer_name ?? 'Pemesan') . ')') }}
                                             </span>
                                             <div class="max-w-[85%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl whitespace-pre-line leading-relaxed shadow-2xs {{ $isFromStore ? 'bg-[#065F46] text-white rounded-tr-sm font-medium' : 'bg-white border border-amber-300 text-slate-800 rounded-tl-sm font-semibold' }}">
                                                 {{ $msg->message }}
                                             </div>
                                         </div>
-                                    @endforeach
+                                    @empty
+                                        <div class="text-xs text-ink-muted text-center py-3">
+                                            Belum ada pesan pembatalan tercatat.
+                                        </div>
+                                    @endforelse
                                 </div>
 
-                                @if(!$refundDone)
-                                    <div class="p-3.5 bg-white border-t border-slate-200 space-y-2.5">
-                                        <form action="{{ route('mitra.orders.reject-message', $order->id) }}" method="POST" class="flex flex-col sm:flex-row gap-2">
-                                            @csrf
-                                            <textarea name="message" rows="2" required class="flex-1 bg-surface border border-slate-200 focus:border-[#059669] focus:bg-white rounded-xl px-3 py-2 text-xs outline-none">{{ \App\Http\Controllers\MitraController::DEFAULT_REJECT_FORMAT }}</textarea>
-                                            <button type="submit" class="bg-[#065F46] hover:bg-[#059669] text-white px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer">
-                                                Kirim Format
-                                            </button>
-                                        </form>
-
-                                        <form action="{{ route('mitra.orders.refund-complete', $order->id) }}" method="POST">
-                                            @csrf
-                                            <button type="submit" class="w-full bg-yellow-bright hover:brightness-105 text-[#064E3B] px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer">
-                                                Pengembalian dana anda sudah berhasil dilakukan mohon untuk di cek kembali, terima kasih
-                                            </button>
-                                        </form>
-                                    </div>
-                                @else
-                                    <div class="px-4 py-3 bg-emerald-50 border-t border-emerald-200 text-xs font-bold text-[#065F46]">
-                                        Proses selesai dilakukan. Sesi room chat telah berakhir.
-                                    </div>
-                                @endif
+                                <div class="px-4 py-3 bg-emerald-50 border-t border-emerald-200 text-xs font-bold text-[#065F46]">
+                                    Dana refund telah diselesaikan. Sesi room chat telah berakhir.
+                                </div>
                             </div>
                         @endif
                     </div>
@@ -719,10 +807,10 @@
             <div class="pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
-                        Rating &amp; Ulasan Customer
+                        Rating & Ulasan Customer
                     </span>
                     <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                        Semua Rating Bintang &amp; Ulasan Masuk Toko
+                        Semua Rating Bintang & Ulasan Masuk Toko
                     </h2>
                     <p class="text-xs text-ink-muted mt-0.5">
                         Nilai rating ini otomatis dihitung ke rating bintang toko pada katalog customer.
@@ -731,7 +819,7 @@
                 <div class="bg-surface border border-amber-300/80 rounded-xl px-4 py-2.5 text-right">
                     <div class="font-mono-tech text-[10px] font-bold uppercase text-[#065F46]">Rating Katalog Saat Ini</div>
                     <div class="font-mono-tech text-lg font-extrabold text-amber-600">
-                        &#9733; {{ number_format($avgRatingValue, 2) }} / 5.00
+                        ★ {{ number_format($avgRatingValue, 2) }} / 5.00
                     </div>
                 </div>
             </div>
@@ -772,7 +860,7 @@
                         Total Pendapatan Penjualan
                     </span>
                     <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                        Ringkasan &amp; Grafik Total Penjualan selama di Website
+                        Ringkasan & Grafik Total Penjualan selama di Website
                     </h2>
                     <p id="salesPeriodSubtitle" class="text-xs text-ink-muted mt-0.5">
                         Akumulasi pendapatan penjualan gerai per hari, minggu, bulan, dan tahun.
@@ -855,12 +943,125 @@
 
     </main>
 
+    <!-- MODAL PILIHAN ALASAN PENOLAKAN PESANAN -->
+    <div id="rejectReasonModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 bg-gradient-to-r from-[#064E3B] to-[#059669] text-white flex items-center justify-between">
+                <div>
+                    <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider bg-yellow-bright text-[#064E3B] px-2 py-0.5 rounded">
+                        Tolak Pesanan
+                    </span>
+                    <h3 class="font-display font-extrabold text-base mt-1">
+                        Pilih Alasan Penolakan <span id="rejectModalOrderCode" class="font-mono-tech"></span>
+                    </h3>
+                </div>
+                <button type="button" onclick="closeRejectReasonModal()" class="text-white/80 hover:text-white text-lg font-bold px-2 cursor-pointer">✕</button>
+            </div>
+
+            <form id="rejectReasonForm" action="" method="POST" class="p-5 space-y-4">
+                @csrf
+                <input type="hidden" name="action" value="reject">
+
+                <div class="space-y-2">
+                    <label class="flex items-center gap-2.5 bg-surface border border-slate-200 hover:border-[#059669] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-ink cursor-pointer">
+                        <input type="radio" name="reject_reason" value="Toko sedang ramai" checked onchange="toggleCustomRejectInput()" class="w-4 h-4 accent-[#065F46]">
+                        <span>Toko sedang ramai</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 bg-surface border border-slate-200 hover:border-[#059669] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-ink cursor-pointer">
+                        <input type="radio" name="reject_reason" value="Listrik padam" onchange="toggleCustomRejectInput()" class="w-4 h-4 accent-[#065F46]">
+                        <span>Listrik padam</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 bg-surface border border-slate-200 hover:border-[#059669] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-ink cursor-pointer">
+                        <input type="radio" name="reject_reason" value="Printer rusak" onchange="toggleCustomRejectInput()" class="w-4 h-4 accent-[#065F46]">
+                        <span>Printer rusak</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 bg-surface border border-slate-200 hover:border-[#059669] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-ink cursor-pointer">
+                        <input type="radio" name="reject_reason" value="other" id="rejectReasonOtherRadio" onchange="toggleCustomRejectInput()" class="w-4 h-4 accent-[#065F46]">
+                        <span>Alasan lainnya (tulis sendiri)</span>
+                    </label>
+                </div>
+
+                <div id="customRejectReasonWrapper" class="hidden">
+                    <label for="customRejectReasonInput" class="font-mono-tech block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                        Masukkan Alasan Penolakan
+                    </label>
+                    <textarea
+                        name="custom_reject_reason"
+                        id="customRejectReasonInput"
+                        rows="3"
+                        placeholder="Tuliskan alasan toko menolak pesanan..."
+                        class="w-full bg-surface border border-slate-200 focus:border-[#059669] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none"
+                    ></textarea>
+                </div>
+
+                <p id="rejectModalRefundHint" class="hidden text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                    Pesanan dibayar via <strong id="rejectModalPayMethod"></strong>. Setelah ditolak, room chat refund akan langsung terbuka di Antrean Aktif dan pesanan baru masuk ke Riwayat setelah refund diselesaikan.
+                </p>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeRejectReasonModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-surface cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold px-4 py-2 rounded-xl text-xs shadow-2xs cursor-pointer">
+                        Konfirmasi Tolak Pesanan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         const SALES_CHART_DATA = @json($salesChartPayload);
+        const INITIAL_PANEL = @json(session('open_panel', 'toko'));
+        const INITIAL_CHAT_ORDER_ID = @json(session('open_chat_order_id'));
         let salesChartInstance = null;
 
         function formatRupiah(num) {
             return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function openRejectReasonModal(actionUrl, orderCode, payMethod) {
+            const modal = document.getElementById('rejectReasonModal');
+            const form = document.getElementById('rejectReasonForm');
+            const codeEl = document.getElementById('rejectModalOrderCode');
+            const hintEl = document.getElementById('rejectModalRefundHint');
+            const methodEl = document.getElementById('rejectModalPayMethod');
+            const customInput = document.getElementById('customRejectReasonInput');
+
+            if (!modal || !form) return;
+            form.action = actionUrl;
+            if (codeEl) codeEl.textContent = orderCode ? '(' + orderCode + ')' : '';
+
+            const firstRadio = form.querySelector('input[name="reject_reason"]');
+            if (firstRadio) firstRadio.checked = true;
+            if (customInput) customInput.value = '';
+            toggleCustomRejectInput();
+
+            const digitalMethods = ['QRIS', 'DANA', 'OVO', 'SHOPEEPAY'];
+            const isDigital = digitalMethods.includes(String(payMethod || '').toUpperCase());
+            if (hintEl && methodEl) {
+                methodEl.textContent = payMethod;
+                hintEl.classList.toggle('hidden', !isDigital);
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeRejectReasonModal() {
+            const modal = document.getElementById('rejectReasonModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function toggleCustomRejectInput() {
+            const otherRadio = document.getElementById('rejectReasonOtherRadio');
+            const wrapper = document.getElementById('customRejectReasonWrapper');
+            const input = document.getElementById('customRejectReasonInput');
+            if (!otherRadio || !wrapper || !input) return;
+
+            const isOther = otherRadio.checked;
+            wrapper.classList.toggle('hidden', !isOther);
+            input.required = isOther;
+            if (isOther) input.focus();
         }
 
         function initSalesChart() {
@@ -887,9 +1088,7 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: {
-                            display: false,
-                        },
+                        legend: { display: false },
                         tooltip: {
                             callbacks: {
                                 label: function (context) {
@@ -899,11 +1098,7 @@
                         },
                     },
                     scales: {
-                        x: {
-                            grid: {
-                                display: false,
-                            },
-                        },
+                        x: { grid: { display: false } },
                         y: {
                             beginAtZero: true,
                             ticks: {
@@ -956,33 +1151,20 @@
             }
         }
 
-        function updateCodCountdowns() {
-            const els = document.querySelectorAll('[data-cod-deadline]');
+        function updateResponseCountdowns() {
+            const els = document.querySelectorAll('[data-response-deadline]');
             const now = Date.now();
             els.forEach(el => {
-                const deadlineMs = Date.parse(el.getAttribute('data-cod-deadline'));
+                const deadlineMs = Date.parse(el.getAttribute('data-response-deadline'));
                 if (Number.isNaN(deadlineMs)) return;
                 const diffSec = Math.floor((deadlineMs - now) / 1000);
                 if (diffSec <= 0) {
-                    el.textContent = 'Waktu COD 5 menit habis — otomatis dibatalkan';
+                    el.textContent = 'Waktu respon 10 menit habis — otomatis ditolak sistem';
                 } else {
                     const mins = Math.floor(diffSec / 60);
                     const secs = diffSec % 60;
-                    el.textContent = `Sisa waktu konfirmasi COD: ${mins}m ${String(secs).padStart(2, '0')}d`;
+                    el.textContent = `Sisa waktu respon toko: ${mins}m ${String(secs).padStart(2, '0')}d`;
                 }
-            });
-        }
-
-        function updateRefundCountdowns() {
-            const els = document.querySelectorAll('[data-refund-deadline]');
-            const now = Date.now();
-            els.forEach(el => {
-                const deadlineMs = Date.parse(el.getAttribute('data-refund-deadline'));
-                if (Number.isNaN(deadlineMs)) return;
-                const diffSec = Math.max(0, Math.floor((deadlineMs - now) / 1000));
-                const mins = Math.floor(diffSec / 60);
-                const secs = diffSec % 60;
-                el.textContent = `Sisa waktu: ${mins}m ${String(secs).padStart(2, '0')}d`;
             });
         }
 
@@ -1002,22 +1184,20 @@
             }
         }
 
-        function scrollToSalesSection() {
-            const sec = document.getElementById('salesAnalyticsSection');
-            if (sec) {
-                sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }
-
         document.addEventListener('DOMContentLoaded', () => {
             initSalesChart();
-            openMitraMenu('toko');
-            updateCodCountdowns();
-            updateRefundCountdowns();
-            setInterval(() => {
-                updateCodCountdowns();
-                updateRefundCountdowns();
-            }, 1000);
+            openMitraMenu(INITIAL_PANEL || 'toko');
+
+            if (INITIAL_CHAT_ORDER_ID) {
+                const chatBox = document.getElementById('cancelChat-' + INITIAL_CHAT_ORDER_ID);
+                if (chatBox) {
+                    chatBox.classList.remove('hidden');
+                    chatBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+
+            updateResponseCountdowns();
+            setInterval(updateResponseCountdowns, 1000);
         });
     </script>
 </body>
