@@ -157,7 +157,7 @@
                         KitaPrint <span class="text-amber-500">Express</span>
                     </span>
                     <span class="font-mono-tech text-[10px] uppercase tracking-widest text-slate-400 mt-1 block">
-                        Print &amp; Courier
+                        Print & Courier
                     </span>
                 </div>
             </a>
@@ -261,7 +261,7 @@
                         Verifikasi Mitra Toko
                     </span>
                     <h2 class="font-display text-base sm:text-lg font-extrabold text-white">
-                        Identitas Gerai, Foto &amp; Pinpoint Lokasi Peta
+                        Identitas Gerai, Foto & Pinpoint Lokasi Peta
                     </h2>
                 </div>
 
@@ -432,10 +432,10 @@
             <div id="courierFields" class="hidden space-y-4 rounded-2xl border border-white/25 bg-gradient-to-br from-[#059669] via-[#0D9488] to-[#065F46] text-white p-5 sm:p-6 shadow-lg">
                 <div class="space-y-1 pb-2.5 border-b border-white/20">
                     <span class="font-mono-tech inline-block bg-amber-300 text-[#064E3B] text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                        Identitas &amp; Keamanan Kurir
+                        Identitas & Keamanan Kurir
                     </span>
                     <h2 class="font-display text-base sm:text-lg font-extrabold text-white">
-                        Verifikasi Identitas Diri, KTP, SIM, Alamat &amp; Foto Formal
+                        Verifikasi Identitas Diri, KTP, SIM, Alamat & Foto Formal
                     </h2>
                     <p class="text-xs text-white/90">
                         Seluruh berkas wajib diisi akurat agar terhindar dari penyalahgunaan identitas dan penipuan pengiriman.
@@ -556,7 +556,7 @@
 
                     <div>
                         <label for="courierFormalPhotoInput" class="block text-xs font-bold text-amber-200 mb-1">
-                            Foto Formal (Wajib &bull; Maksimal 10 MB) *
+                            Foto Formal (Wajib • Maksimal 10 MB) *
                         </label>
                         <input
                             type="file"
@@ -674,7 +674,7 @@
             regMap = L.map('regStoreMap').setView([lat, lng], 15);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
+                attribution: '© OpenStreetMap'
             }).addTo(regMap);
 
             regMarker = L.marker([lat, lng], { draggable: true }).addTo(regMap);

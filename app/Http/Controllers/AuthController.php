@@ -18,15 +18,15 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $credentials =$request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            $user = Auth::user();
+        if (Auth::attempt($credentials,$request->boolean('remember'))) {
+            $request->session()->regenerate();$user = Auth::user();
 
+            // Tolak login jika akun mitra/kurir belum diverifikasi atau sedang nonaktif
             if ($user->status !== 'active') {
                 Auth::logout();
                 return back()->withErrors([
@@ -62,6 +62,7 @@ class AuthController extends Controller
             'password' => 'required|string|min:6|confirmed',
         ];
 
+        // Validasi tambahan khusus pendaftaran Mitra Toko
         if ($request->input('role') === 'mitra') {
             $rules = array_merge($rules, [
                 'store_name' => 'required|string|max:150',
@@ -77,6 +78,7 @@ class AuthController extends Controller
             ]);
         }
 
+        // Validasi tambahan khusus pendaftaran Mitra Kurir
         if ($request->input('role') === 'kurir') {
             $rules = array_merge($rules, [
                 'nik' => 'required|string|size:16',
@@ -97,8 +99,7 @@ class AuthController extends Controller
 
         $status = in_array($data['role'], ['mitra', 'kurir']) ? 'pending' : 'active';
 
-        DB::transaction(function () use ($request, $data, $status) {
-            $user = User::create([
+        DB::transaction(function () use ($request,$data, $status) {$user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'],
@@ -117,18 +118,18 @@ class AuthController extends Controller
             }
 
             if ($data['role'] === 'mitra') {
-                $ktpPath = $request->file('ktp_photo')->store('verifications/ktp', 'public');
-                $storePath = $request->file('store_photo')->store('verifications/stores', 'public');
-                $selfiePath = $request->file('selfie_ktp_photo')->store('verifications/selfie', 'public');
+                $ktpPath =$request->file('ktp_photo')->store('verifications/ktp', 'public');
+                $storePath =$request->file('store_photo')->store('verifications/stores', 'public');
+                $selfiePath =$request->file('selfie_ktp_photo')->store('verifications/selfie', 'public');
 
                 $slugBase = Str::slug($data['store_name']) ?: 'mitra-toko';
-                $slug = $slugBase . '-' . rand(100, 999);
+                $slug =$slugBase . '-' . rand(100, 999);
 
                 $storeColumns = DB::getSchemaBuilder()->getColumnListing('stores');
-                $ownerKey = in_array('owner_id', $storeColumns) ? 'owner_id' : 'user_id';
+                $ownerKey = in_array('owner_id',$storeColumns) ? 'owner_id' : 'user_id';
 
                 $storePayload = [
-                    $ownerKey => $user->id,
+                    $ownerKey =>$user->id,
                     'name' => $data['store_name'],
                     'slug' => $slug,
                     'address' => $data['store_address'],
@@ -150,6 +151,7 @@ class AuthController extends Controller
                 $filteredStorePayload = array_intersect_key($storePayload, array_flip($storeColumns));
                 $storeId = DB::table('stores')->insertGetId($filteredStorePayload);
 
+                // Buat tarif cetak awal bawaan untuk toko baru
                 if (DB::getSchemaBuilder()->hasTable('print_pricings')) {
                     DB::table('print_pricings')->insert([
                         [
@@ -177,10 +179,10 @@ class AuthController extends Controller
             }
 
             if ($data['role'] === 'kurir') {
-                $ktpPath = $request->file('courier_ktp_photo')->store('verifications/kurir/ktp', 'public');
-                $simPath = $request->file('courier_sim_photo')->store('verifications/kurir/sim', 'public');
-                $formalPath = $request->file('formal_photo')->store('verifications/kurir/formal', 'public');
-                $selfiePath = $request->file('courier_selfie_ktp')->store('verifications/kurir/selfie', 'public');
+                $ktpPath =$request->file('courier_ktp_photo')->store('verifications/kurir/ktp', 'public');
+                $simPath =$request->file('courier_sim_photo')->store('verifications/kurir/sim', 'public');
+                $formalPath =$request->file('formal_photo')->store('verifications/kurir/formal', 'public');
+                $selfiePath =$request->file('courier_selfie_ktp')->store('verifications/kurir/selfie', 'public');
 
                 if (DB::getSchemaBuilder()->hasTable('courier_verifications')) {
                     $courierColumns = DB::getSchemaBuilder()->getColumnListing('courier_verifications');
@@ -221,9 +223,8 @@ class AuthController extends Controller
             );
         }
 
-        $user = User::where('email', $data['email'])->first();
-        Auth::login($user);
-        $request->session()->regenerate();
+        $user = User::where('email',$data['email'])->first();
+        Auth::login($user);$request->session()->regenerate();
 
         return redirect()->route('customer.dashboard')->with('success', 'Akun berhasil dibuat. Selamat datang di KitaPrint Express!');
     }
@@ -231,8 +232,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $request->session()->invalidate();$request->session()->regenerateToken();
 
         return redirect()->route('landing');
     }
