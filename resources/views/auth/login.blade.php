@@ -147,7 +147,7 @@
                         KitaPrint <span class="text-amber-500">Express</span>
                     </span>
                     <span class="font-mono-tech text-[10px] uppercase tracking-widest text-slate-400 mt-1 block">
-                        Print &amp; Courier
+                        Print & Courier
                     </span>
                 </div>
             </a>
