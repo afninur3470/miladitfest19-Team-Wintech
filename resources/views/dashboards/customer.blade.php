@@ -157,7 +157,7 @@
                     <span>KitaPrint <span class="text-[#059669]">Express</span></span>
                 </a>
                 <span class="hidden md:inline-flex items-center bg-yellow-bright/25 text-[#064E3B] border border-amber-300/80 text-xs font-bold px-2.5 py-0.5 rounded-full">
-                    {{ auth()->user()->name ?? 'Konsumen' }} &bull; <span class="font-mono-tech ml-1">&le; 3 KM</span>
+                    {{ auth()->user()->name ?? 'Konsumen' }} • <span class="font-mono-tech ml-1">≤ 3 KM</span>
                 </span>
             </div>
 
@@ -256,6 +256,37 @@
                 default => str_replace('_', ' ', (string) $status),
             };
         };
+
+        $formatOrderDateTimeFull = function ($order): string {
+            $rawDate = $order->created_at ?? ($order->updated_at ?? null);
+            if (empty($rawDate)) {
+                return '-';
+            }
+            try {
+                $dt = \Carbon\Carbon::parse($rawDate)->timezone('Asia/Jakarta');
+                $bulanIndo = [
+                    1 => 'Januari',
+                    2 => 'Februari',
+                    3 => 'Maret',
+                    4 => 'April',
+                    5 => 'Mei',
+                    6 => 'Juni',
+                    7 => 'Juli',
+                    8 => 'Agustus',
+                    9 => 'September',
+                    10 => 'Oktober',
+                    11 => 'November',
+                    12 => 'Desember',
+                ];
+                $tgl = $dt->format('d');
+                $bln = $bulanIndo[(int) $dt->format('n')] ?? $dt->format('m');
+                $thn = $dt->format('Y');
+                $jam = $dt->format('H:i');
+                return "{$tgl} {$bln} {$thn} • Pukul {$jam} WIB";
+            } catch (\Throwable $e) {
+                return (string) $rawDate;
+            }
+        };
     @endphp
 
     <!-- Hero Dashboard Banner -->
@@ -265,7 +296,7 @@
                 <div class="space-y-2">
                     <div class="inline-flex items-center gap-2 bg-yellow-bright text-[#064E3B] font-mono-tech text-[11px] font-extrabold px-3 py-1 rounded-full shadow-2xs">
                         <span>DASHBOARD KONSUMEN</span>
-                        <span>&bull;</span>
+                        <span>•</span>
                         <span>RADIUS MAKS. 3 KM</span>
                     </div>
                     <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
@@ -292,7 +323,7 @@
     <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 pb-14 space-y-6">
 
-        <!-- KPI Summary Row (3 Kartu Senada) -->
+        <!-- KPI Summary Row -->
         <div class="reveal is-visible grid sm:grid-cols-3 gap-4">
             <button type="button" onclick="goToNearestStoreCatalog()" class="text-left bg-white hover:bg-gradient-to-br hover:from-white hover:to-amber-50/70 rounded-2xl p-5 border border-amber-300/80 shadow-xs hover:shadow-sm transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-between gap-4 cursor-pointer">
                 <div>
@@ -301,7 +332,7 @@
                         {{ $verifiedStores->count() }}
                     </div>
                     <div class="mt-1.5 text-xs font-semibold text-amber-700">
-                        Lihat gerai terdekat &rarr;
+                        Lihat gerai terdekat →
                     </div>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shrink-0 shadow-2xs">
@@ -338,7 +369,7 @@
                         {{ $historyOrders->count() }}
                     </div>
                     <div class="mt-1.5 text-xs font-semibold text-amber-700">
-                        Buka riwayat pesanan &rarr;
+                        Buka riwayat pesanan →
                     </div>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shrink-0 shadow-2xs">
@@ -349,14 +380,14 @@
             </button>
         </div>
 
-        <!-- Form Terpisah Saat Tombol Laporkan Mitra Toko / Laporkan Kurir Diklik -->
+        <!-- Form Terpisah Laporan Mitra / Kurir -->
         <div id="separatedReportArea" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <h2 id="separatedReportTitle" class="font-display font-extrabold text-base sm:text-lg text-ink">
                     Kirim Laporan ke Admin
                 </h2>
                 <button type="button" onclick="document.getElementById('separatedReportArea').classList.add('hidden')" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
-                    Tutup &#10005;
+                    Tutup ✕
                 </button>
             </div>
 
@@ -366,7 +397,7 @@
                         @csrf
                         <input type="hidden" name="target_role" value="mitra">
                         <div>
-                            <label class="font-mono-tech block text-[11px] font-bold uppercase text-slate-700 mb-1">Pilih Pesanan &amp; Mitra Toko</label>
+                            <label class="font-mono-tech block text-[11px] font-bold uppercase text-slate-700 mb-1">Pilih Pesanan & Mitra Toko</label>
                             <select onchange="document.getElementById('formSeparateMitra').action = this.value" class="w-full bg-surface border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none">
                                 @foreach($mitraReportOrders as $mo)
                                     <option value="{{ route('customer.orders.report', $mo->id) }}">{{ $mo->order_code }} — {{ $mo->store_name }}</option>
@@ -401,7 +432,7 @@
                         @csrf
                         <input type="hidden" name="target_role" value="kurir">
                         <div>
-                            <label class="font-mono-tech block text-[11px] font-bold uppercase text-slate-700 mb-1">Pilih Pesanan &amp; Kurir</label>
+                            <label class="font-mono-tech block text-[11px] font-bold uppercase text-slate-700 mb-1">Pilih Pesanan & Kurir</label>
                             <select onchange="document.getElementById('formSeparateKurir').action = this.value" class="w-full bg-surface border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none">
                                 @foreach($kurirReportOrders as $ko)
                                     <option value="{{ route('customer.orders.report', $ko->id) }}">{{ $ko->order_code }} — {{ $ko->courier_name ?? 'Kurir Pesanan' }}</option>
@@ -435,13 +466,13 @@
         @if(session('success'))
             <div class="flex items-center justify-between bg-white border-l-4 border-[#10B981] text-emerald-950 px-5 py-3.5 rounded-xl border border-slate-200/80 text-sm font-medium">
                 <span>{{ session('success') }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
         @if($errors->any())
             <div class="flex items-center justify-between bg-white border-l-4 border-rose-500 text-rose-900 px-5 py-3.5 rounded-xl border border-rose-200 text-sm font-medium">
                 <span>{{ $errors->first() }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
 
@@ -456,7 +487,7 @@
                         <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2">
                             Kode Pesanan: <span class="font-mono-tech text-[#065F46]">{{ $receipt['order_code'] }}</span>
                         </h2>
-                        <p class="text-xs text-ink-muted">{{ $receipt['created_at'] }} &bull; {{ $receipt['store_name'] }}</p>
+                        <p class="text-xs text-ink-muted">{{ $receipt['created_at'] }} • {{ $receipt['store_name'] }}</p>
                     </div>
                     <button type="button" onclick="window.print()" class="bg-surface hover:bg-surface-muted border border-slate-200 text-[#065F46] font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
                         Cetak Struk
@@ -468,13 +499,13 @@
                     <div><span class="text-ink-muted">Metode Pembayaran:</span> <strong class="font-mono-tech text-[#065F46]">{{ $receipt['payment_method'] }}</strong></div>
                     <div><span class="text-ink-muted">Dokumen:</span> <strong class="text-ink">{{ $receipt['filename'] }}</strong></div>
                     <div><span class="text-ink-muted">Bukti Pembayaran:</span> <strong class="text-ink">{{ $receipt['has_proof'] ? 'Terunggah ke Mitra' : 'Belum diunggah / COD' }}</strong></div>
-                    <div><span class="text-ink-muted">Spesifikasi:</span> <strong class="font-mono-tech text-ink">{{ $receipt['total_pages'] }} hal &times; {{ $receipt['copies'] }} salinan ({{ $receipt['paper_size'] }}, {{ strtoupper($receipt['color_mode']) }}, {{ $receipt['print_side'] }}, jilid: {{ $receipt['binding_type'] }})</strong></div>
+                    <div><span class="text-ink-muted">Spesifikasi:</span> <strong class="font-mono-tech text-ink">{{ $receipt['total_pages'] }} hal × {{ $receipt['copies'] }} salinan ({{ $receipt['paper_size'] }}, {{ strtoupper($receipt['color_mode']) }}, {{ $receipt['print_side'] }}, jilid: {{ $receipt['binding_type'] }})</strong></div>
                     <div><span class="text-ink-muted">Pengambilan:</span> <strong class="text-ink">{{ $receipt['delivery_type'] === 'courier' ? 'Antar Kurir (' . $receipt['delivery_address'] . ')' : 'Ambil Mandiri di Gerai' }}</strong></div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-dashed border-slate-200 text-sm">
                     <div class="text-xs text-ink-muted space-y-0.5">
-                        <div>Subtotal Cetak: <span class="font-mono-tech font-semibold text-ink">Rp{{ number_format($receipt['print_subtotal'], 0, ',', '.') }}</span> &bull; Ongkir: <span class="font-mono-tech font-semibold text-ink">Rp{{ number_format($receipt['delivery_fee'], 0, ',', '.') }}</span></div>
+                        <div>Subtotal Cetak: <span class="font-mono-tech font-semibold text-ink">Rp{{ number_format($receipt['print_subtotal'], 0, ',', '.') }}</span> • Ongkir: <span class="font-mono-tech font-semibold text-ink">Rp{{ number_format($receipt['delivery_fee'], 0, ',', '.') }}</span></div>
                     </div>
                     <div class="text-right">
                         <span class="text-xs text-ink-muted block">Total Dibayarkan / Ditagihkan</span>
@@ -494,7 +525,7 @@
                     @foreach($splitBillsCollection->where('status', 'unpaid') as $bill)
                         <div class="flex flex-wrap justify-between items-center gap-3 bg-surface p-3.5 rounded-xl border border-slate-200/80">
                             <span class="text-sm text-slate-700">
-                                Pesanan <strong class="font-mono-tech text-[#065F46]">{{ $bill->order_code }}</strong> &mdash; Bagian Anda: <strong class="font-mono-tech text-amber-700">Rp{{ number_format($bill->amount_due, 0, ',', '.') }}</strong>
+                                Pesanan <strong class="font-mono-tech text-[#065F46]">{{ $bill->order_code }}</strong> — Bagian Anda: <strong class="font-mono-tech text-amber-700">Rp{{ number_format($bill->amount_due, 0, ',', '.') }}</strong>
                             </span>
                             <form action="{{ route('customer.split.pay', $bill->id) }}" method="POST">
                                 @csrf
@@ -511,12 +542,12 @@
         <!-- TAB 1 (DEFAULT): PETA GEOGRAFIS 3 KM & KATALOG -->
         <section id="panel-explore" class="tab-panel reveal is-visible space-y-6">
             <div class="grid lg:grid-cols-12 gap-6 items-start">
-                <!-- Map Column (7 cols on lg) -->
+                <!-- Map Column -->
                 <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                     <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap justify-between items-start gap-3">
                         <div>
                             <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
-                                Peta Geografis &bull; Maks. 3 KM
+                                Peta Geografis • Maks. 3 KM
                             </span>
                             <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
                                 Peta Lokasi Gerai Fotokopi
@@ -535,18 +566,18 @@
                     <div class="px-5 py-3 bg-surface border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                         <div class="flex flex-wrap items-center gap-3.5">
                             <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Lokasi Anda</span>
-                            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> &le; 3 KM</span>
-                            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> &gt; 3 KM</span>
+                            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span> ≤ 3 KM</span>
+                            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> > 3 KM</span>
                         </div>
                         <span id="coordLabel" class="font-mono-tech text-[11px] text-slate-500">0.5702, 101.4255</span>
                     </div>
                 </div>
 
-                <!-- Nearest & Recommended Catalog Column (5 cols on lg) -->
+                <!-- Nearest & Recommended Catalog Column -->
                 <div id="catalogSection" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
                     <div class="pb-3 border-b border-slate-100">
                         <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#065F46] bg-surface-muted px-2.5 py-1 rounded-md">
-                            Terdekat &amp; Rekomendasi
+                            Terdekat & Rekomendasi
                         </span>
                         <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
                             Katalog Gerai Fotokopi
@@ -562,7 +593,7 @@
                 </div>
             </div>
 
-            <!-- Status Pesanan Berlangsung (Muncul saat Pesanan Aktif diklik) -->
+            <!-- Status Pesanan Berlangsung -->
             <div id="activeOrdersBox" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
                 <div class="pb-2.5 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
@@ -574,7 +605,7 @@
                         </h2>
                     </div>
                     <button type="button" onclick="document.getElementById('activeOrdersBox').classList.add('hidden')" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
-                        Tutup &#10005;
+                        Tutup ✕
                     </button>
                 </div>
 
@@ -584,9 +615,12 @@
                             <div class="border border-slate-200/90 bg-surface rounded-xl p-4 flex flex-wrap justify-between items-center gap-3">
                                 <div>
                                     <span class="font-mono-tech font-bold text-[#065F46]">{{ $order->order_code }}</span>
-                                    <span class="text-xs text-ink-muted ml-2">&bull; {{ $order->store_name }}</span>
+                                    <span class="text-xs text-ink-muted ml-2">• {{ $order->store_name }}</span>
                                     <div class="font-mono-tech text-xs font-bold text-ink mt-1">
-                                        Total: Rp{{ number_format($order->total_amount, 0, ',', '.') }} &bull; Metode: {{ strtoupper($order->payment_method ?? 'COD') }}
+                                        Total: Rp{{ number_format($order->total_amount, 0, ',', '.') }} • Metode: {{ strtoupper($order->payment_method ?? 'COD') }}
+                                    </div>
+                                    <div class="text-[11px] text-ink-muted mt-0.5">
+                                        Waktu Pesanan: <span class="font-mono-tech font-semibold text-slate-700">{{ $formatOrderDateTimeFull($order) }}</span>
                                     </div>
                                 </div>
                                 <span class="font-mono-tech bg-yellow-bright text-[#064E3B] px-3 py-1 rounded-full text-xs font-extrabold uppercase">
@@ -603,7 +637,7 @@
             </div>
         </section>
 
-        <!-- PANEL BUAT PESANAN CETAK (MUNCUL SAAT KLIK PESAN DI GERAI BUKA) -->
+        <!-- PANEL BUAT PESANAN CETAK -->
         <section id="panel-pesan" class="tab-panel hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
             <div class="pb-5 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
                 <div>
@@ -614,7 +648,7 @@
                     <p class="text-sm text-ink-muted mt-0.5">Atur berkas dan spesifikasi cetak, lalu pilih metode pembayaran di bagian akhir sebelum konfirmasi.</p>
                 </div>
                 <button type="button" onclick="switchTab('explore')" class="min-h-[38px] inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-surface text-xs font-bold text-[#065F46] transition-colors cursor-pointer">
-                    &larr; Kembali ke Peta &amp; Katalog
+                    ← Kembali ke Peta & Katalog
                 </button>
             </div>
 
@@ -635,7 +669,7 @@
                         </div>
                     </div>
                     <span id="selectedStoreMeta" class="font-mono-tech text-xs font-bold bg-yellow-bright text-[#064E3B] px-3.5 py-1.5 rounded-full">
-                        &le; 3 KM
+                        ≤ 3 KM
                     </span>
                 </div>
 
@@ -789,7 +823,7 @@
                                 <img id="qrisPreviewImage" src="" alt="Kode QRIS Gerai" class="w-full h-56 object-contain">
                             </a>
                             <a id="qrisOpenTabBtn" href="" target="_blank" class="text-[11px] font-bold text-[#065F46] hover:underline">
-                                Buka Ukuran Penuh &rarr;
+                                Buka Ukuran Penuh →
                             </a>
                         </div>
 
@@ -825,7 +859,7 @@
 
                 <div>
                     <button type="submit" class="w-full bg-yellow-bright hover:brightness-105 active:scale-[0.99] text-[#064E3B] font-extrabold py-4 rounded-xl text-sm sm:text-base shadow-xs transition-all cursor-pointer">
-                        Buat &amp; Konfirmasi Pesanan
+                        Buat & Konfirmasi Pesanan
                     </button>
                 </div>
             </form>
@@ -841,7 +875,7 @@
                     <h2 class="font-display text-xl sm:text-2xl font-extrabold text-ink mt-2 tracking-tight">Riwayat Pesanan</h2>
                 </div>
                 <button type="button" onclick="switchTab('explore')" class="min-h-[38px] inline-flex items-center justify-center bg-yellow-bright hover:brightness-105 active:scale-[0.98] text-[#064E3B] font-extrabold px-4 py-2 rounded-xl text-xs shadow-2xs transition-all cursor-pointer">
-                    &larr; Kembali ke Peta &amp; Katalog
+                    ← Kembali ke Peta & Katalog
                 </button>
             </div>
 
@@ -854,14 +888,18 @@
                     @endphp
                     <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
-                            <div class="space-y-0.5">
+                            <div class="space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-mono-tech font-extrabold text-sm text-[#065F46]">{{ $order->order_code }}</span>
-                                    <span class="text-xs text-ink-muted">&bull;</span>
+                                    <span class="text-xs text-ink-muted">•</span>
                                     <span class="font-display font-extrabold text-sm text-ink">{{ $order->store_name }}</span>
                                 </div>
                                 <div class="font-mono-tech text-xs font-bold text-slate-600">
                                     Total: Rp{{ number_format($order->total_amount, 0, ',', '.') }}
+                                </div>
+                                <div class="text-xs text-slate-600">
+                                    <span class="font-mono-tech text-[11px] font-bold uppercase text-[#065F46]">Tanggal & Jam:</span>
+                                    <span class="font-mono-tech font-semibold text-ink">{{ $formatOrderDateTimeFull($order) }}</span>
                                 </div>
                             </div>
 
@@ -921,7 +959,7 @@
                                         </span>
                                         <span class="font-mono-tech text-sm font-extrabold text-amber-500">
                                             @for($s = 1; $s <= 5; $s++)
-                                                <span class="{{ $s <= (int) $rev->rating ? 'text-amber-400' : 'text-slate-300' }}">&#9733;</span>
+                                                <span class="{{ $s <= (int) $rev->rating ? 'text-amber-400' : 'text-slate-300' }}">★</span>
                                             @endfor
                                             <span class="text-xs text-ink ml-1">{{ (int) $rev->rating }} Bintang</span>
                                         </span>
@@ -940,7 +978,7 @@
                                         </span>
                                         <span class="font-mono-tech text-sm font-extrabold text-amber-500">
                                             @for($s = 1; $s <= 5; $s++)
-                                                <span class="{{ $s <= (int) $courierRev->rating ? 'text-amber-400' : 'text-slate-300' }}">&#9733;</span>
+                                                <span class="{{ $s <= (int) $courierRev->rating ? 'text-amber-400' : 'text-slate-300' }}">★</span>
                                             @endfor
                                             <span class="text-xs text-ink ml-1">{{ (int) $courierRev->rating }} Bintang</span>
                                         </span>
@@ -970,7 +1008,7 @@
                                                             onclick="selectStarRating(this, {{ $star }})"
                                                             aria-label="Beri {{ $star }} bintang untuk toko"
                                                             class="text-2xl leading-none text-amber-400 hover:scale-110 transition-transform cursor-pointer focus:outline-none"
-                                                        >&#9733;</button>
+                                                        >★</button>
                                                     @endfor
                                                     <span class="font-mono-tech text-xs font-extrabold text-amber-700 ml-2" data-star-label>5 / 5</span>
                                                 </div>
@@ -1002,7 +1040,7 @@
                                                             onclick="selectStarRating(this, {{ $star }})"
                                                             aria-label="Beri {{ $star }} bintang untuk kurir"
                                                             class="text-2xl leading-none text-amber-400 hover:scale-110 transition-transform cursor-pointer focus:outline-none"
-                                                        >&#9733;</button>
+                                                        >★</button>
                                                     @endfor
                                                     <span class="font-mono-tech text-xs font-extrabold text-amber-700 ml-2" data-star-label>5 / 5</span>
                                                 </div>
@@ -1035,7 +1073,7 @@
                                             </span>
                                             <div>
                                                 <div class="font-display font-extrabold text-xs sm:text-sm">
-                                                    Room Chat Pembatalan &bull; <span class="font-mono-tech">{{ $order->order_code }}</span>
+                                                    Room Chat Pembatalan • <span class="font-mono-tech">{{ $order->order_code }}</span>
                                                 </div>
                                                 <div class="text-[11px] text-emerald-100">
                                                     {{ $refundDone ? 'Sesi Selesai & Ditutup' : 'Kirim nomor rekening atau e-wallet saja' }}
@@ -1350,7 +1388,7 @@
 
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
+                attribution: '© OpenStreetMap'
             }).addTo(map);
 
             const userIcon = L.divIcon({
@@ -1399,7 +1437,7 @@
             deliveryMap = L.map('deliveryPinMap').setView([startLat, startLng], 15);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
+                attribution: '© OpenStreetMap'
             }).addTo(deliveryMap);
 
             deliveryMarker = L.marker([startLat, startLng], { draggable: true }).addTo(deliveryMap);
@@ -1542,7 +1580,7 @@
 
                 const isNearestTop = index === 0 && store.withinRadius;
                 const priceRows = store.pricings.length > 0
-                    ? store.pricings.map(p => `<div class="flex justify-between text-xs text-slate-600"><span>${p.paper_size} &bull; ${p.color_mode.toUpperCase()} (${p.print_side})</span><span class="font-mono-tech font-bold text-[#065F46]">${formatRp(p.price_per_page)}/hal</span></div>`).join('')
+                    ? store.pricings.map(p => `<div class="flex justify-between text-xs text-slate-600"><span>${p.paper_size} • ${p.color_mode.toUpperCase()} (${p.print_side})</span><span class="font-mono-tech font-bold text-[#065F46]">${formatRp(p.price_per_page)}/hal</span></div>`).join('')
                     : `<div class="flex justify-between text-xs text-slate-600"><span>A4 Hitam Putih</span><span class="font-mono-tech font-bold text-[#065F46]">Rp500/hal</span></div>
                        <div class="flex justify-between text-xs text-slate-600"><span>A4 Berwarna</span><span class="font-mono-tech font-bold text-[#065F46]">Rp1.500/hal</span></div>`;
 
@@ -1558,7 +1596,7 @@
                 card.innerHTML = `
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            ${isNearestTop ? '<span class="font-mono-tech bg-yellow-bright text-[#064E3B] text-[10px] font-extrabold px-2 py-0.5 rounded">&#9733; PALING DEKAT</span>' : ''}
+                            ${isNearestTop ? '<span class="font-mono-tech bg-yellow-bright text-[#064E3B] text-[10px] font-extrabold px-2 py-0.5 rounded">★ PALING DEKAT</span>' : ''}
                             <span class="font-mono-tech text-[11px] font-bold px-2 py-0.5 rounded ${store.withinRadius ? 'bg-surface-muted text-[#065F46]' : 'bg-rose-100 text-rose-700'}">
                                 ${store.distance.toFixed(2)} km
                             </span>
@@ -1570,7 +1608,7 @@
 
                     <h3 class="font-display font-extrabold text-sm sm:text-base text-ink">${store.name}</h3>
                     <p class="text-xs text-ink-muted mt-0.5 leading-relaxed">${store.address}</p>
-                    <div class="font-mono-tech text-xs font-bold text-amber-600 mt-1">&#9733; ${store.rating.toFixed(1)} / 5.0</div>
+                    <div class="font-mono-tech text-xs font-bold text-amber-600 mt-1">★ ${store.rating.toFixed(1)} / 5.0</div>
 
                     <div class="mt-3.5 pt-3 border-t border-slate-200/70 space-y-1">
                         ${priceRows}
@@ -1585,7 +1623,7 @@
                                 ? `<button type="button" onclick="selectStoreAndOrder(${store.id})" class="flex-1 bg-yellow-bright hover:brightness-105 text-[#064E3B] font-extrabold py-1.5 rounded-lg text-xs transition-all cursor-pointer">Pesan di Gerai Ini</button>`
                                 : !store.is_open
                                     ? `<button type="button" disabled class="flex-1 bg-slate-200 text-slate-500 font-bold py-1.5 rounded-lg text-xs cursor-not-allowed">Toko Tutup</button>`
-                                    : `<button type="button" disabled class="flex-1 bg-slate-200 text-slate-500 font-bold py-1.5 rounded-lg text-xs cursor-not-allowed">&gt; 3 KM</button>`
+                                    : `<button type="button" disabled class="flex-1 bg-slate-200 text-slate-500 font-bold py-1.5 rounded-lg text-xs cursor-not-allowed">> 3 KM</button>`
                         }
                     </div>
                 `;
@@ -1791,4 +1829,3 @@
     </script>
 </body>
 </html>
-```[cite: 9]

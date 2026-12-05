@@ -83,6 +83,7 @@ class CustomerController extends Controller
             return;
         }
 
+        // Batalkan otomatis pesanan COD jika lewat 5 menit belum dikonfirmasi
         $cutoff = Carbon::now()->subMinutes(5);
         DB::table('orders')
             ->where('customer_id', $userId)
@@ -641,6 +642,7 @@ class CustomerController extends Controller
             return back()->withErrors(['payment_method' => 'Metode pembayaran yang dipilih tidak tersedia untuk gerai ini.']);
         }
 
+        // Hitung ulang tarif cetak & jilid di server
         $pricing = DB::table('print_pricings')
             ->where('store_id', $store->id)
             ->where('paper_size', $data['paper_size'])
@@ -663,29 +665,26 @@ class CustomerController extends Controller
         $isExpress = $request->boolean('is_express');
         $expressFee = $isExpress ? (int) ($pricing->express_extra_fee ?? 2000) : 0;
 
-        $printSubtotal = ($data['total_pages'] * $pricePerPage * $data['copies']) + ($bindingFee * $data['copies']) + $expressFee;
+        $printSubtotal = ($data['total_pages'] * $pricePerPage * $data['copies']) + ($bindingFee * $data['copies']) +$expressFee;
         $platformFee = 0;
-        $deliveryFee = $data['delivery_type'] === 'courier' ? 3000 : 0;
-        $courierEarning = $data['delivery_type'] === 'courier' ? 2000 : 0;
+        $deliveryFee =$data['delivery_type'] === 'courier' ? 3000 : 0;
+        $courierEarning =$data['delivery_type'] === 'courier' ? 2000 : 0;
         $platformDeliveryMargin = 0;
-        $totalAmount = $printSubtotal + $deliveryFee;
+        $totalAmount = $printSubtotal +$deliveryFee;
 
-        $splitEmails = array_filter(array_map('trim', explode(',', $data['split_emails'] ?? '')));
-        $splitUsers = [];
-        if (count($splitEmails) > 0) {
-            $splitUsers = DB::table('users')->whereIn('email', $splitEmails)->where('id', '!=', $userId)->get();
+        $splitEmails = array_filter(array_map('trim', explode(',', $data['split_emails'] ?? '')));$splitUsers = [];
+        if (count($splitEmails) > 0) {$splitUsers = DB::table('users')->whereIn('email', $splitEmails)->where('id', '!=',$userId)->get();
         }
 
-        $totalParticipants = 1 + count($splitUsers);
-        $myShare = (int) ceil($totalAmount / $totalParticipants);
+        $totalParticipants = 1 + count($splitUsers);$myShare = (int) ceil($totalAmount / $totalParticipants);
 
-        $file = $request->file('document');
-        $filePath = $file->store('documents', 'public');
-        $originalName = $file->getClientOriginalName();
+        $file =$request->file('document');
+        $filePath =$file->store('documents', 'public');
+        $originalName =$file->getClientOriginalName();
 
         $proofPath = null;
         if ($request->hasFile('payment_proof')) {
-            $proofPath = $request->file('payment_proof')->store('payment_proofs', 'public');
+            $proofPath =$request->file('payment_proof')->store('payment_proofs', 'public');
         }
 
         $orderCode = 'ORD-' . strtoupper(Str::random(6));
@@ -694,10 +693,10 @@ class CustomerController extends Controller
             : ($selectedMethod === 'cod' ? 'pending' : 'paid');
 
         DB::transaction(function () use (
-            $data, $selectedMethod, $proofPath, $userId, $store, $isExpress,
-            $printSubtotal, $platformFee, $deliveryFee, $courierEarning,
-            $platformDeliveryMargin, $totalAmount, $filePath, $originalName,
-            $splitUsers, $myShare, $orderCode, $orderStatus
+            $data,$selectedMethod, $proofPath,$userId, $store,$isExpress,
+            $printSubtotal,$platformFee, $deliveryFee,$courierEarning,
+            $platformDeliveryMargin,$totalAmount, $filePath,$originalName,
+            $splitUsers,$myShare, $orderCode,$orderStatus
         ) {
             $orderInsert = [
                 'order_code' => $orderCode,
@@ -720,16 +719,16 @@ class CustomerController extends Controller
 
             if ($proofPath) {
                 if (Schema::hasColumn('orders', 'payment_proof')) {
-                    $orderInsert['payment_proof'] = $proofPath;
+                    $orderInsert['payment_proof'] =$proofPath;
                 } elseif (Schema::hasColumn('orders', 'payment_proof_path')) {
-                    $orderInsert['payment_proof_path'] = $proofPath;
+                    $orderInsert['payment_proof_path'] =$proofPath;
                 }
             }
 
             $orderId = DB::table('orders')->insertGetId($orderInsert);
 
             if ($proofPath) {
-                session(['order_payment_proof_' . $orderId => $proofPath]);
+                session(['order_payment_proof_' . $orderId =>$proofPath]);
             }
 
             DB::table('order_items')->insert([
@@ -738,8 +737,8 @@ class CustomerController extends Controller
                 'original_filename' => $originalName,
                 'total_pages' => $data['total_pages'],
                 'bw_pages' => $data['color_mode'] === 'bw' ? $data['total_pages'] : 0,
-                'color_pages' => $data['color_mode'] === 'color' ? $data['total_pages'] : 0,
-                'copies' => $data['copies'],
+                'color_pages' =>$data['color_mode'] === 'color' ? $data['total_pages'] : 0,
+                'copies' =>$data['copies'],
                 'paper_size' => $data['paper_size'],
                 'color_mode' => $data['color_mode'],
                 'print_side' => $data['print_side'],
@@ -750,8 +749,7 @@ class CustomerController extends Controller
                 'updated_at' => now(),
             ]);
 
-            if ($data['delivery_type'] === 'courier') {
-                $deliveryInsert = [
+            if ($data['delivery_type'] === 'courier') {$deliveryInsert = [
                     'order_id' => $orderId,
                     'pickup_address' => $store->address,
                     'delivery_address' => $data['delivery_address'],
@@ -761,17 +759,17 @@ class CustomerController extends Controller
                     'updated_at' => now(),
                 ];
                 if (Schema::hasColumn('deliveries', 'delivery_lat') && isset($data['delivery_lat'])) {
-                    $deliveryInsert['delivery_lat'] = $data['delivery_lat'];
+                    $deliveryInsert['delivery_lat'] =$data['delivery_lat'];
                 }
                 if (Schema::hasColumn('deliveries', 'delivery_lng') && isset($data['delivery_lng'])) {
-                    $deliveryInsert['delivery_lng'] = $data['delivery_lng'];
+                    $deliveryInsert['delivery_lng'] =$data['delivery_lng'];
                 }
                 DB::table('deliveries')->insert($deliveryInsert);
             }
 
             if (count($splitUsers) > 0) {
                 $sharePerMember = (int) floor(($totalAmount - $myShare) / count($splitUsers));
-                foreach ($splitUsers as $member) {
+                foreach ($splitUsers as$member) {
                     DB::table('order_split_bills')->insert([
                         'order_id' => $orderId,
                         'payer_id' => $member->id,
@@ -814,8 +812,7 @@ class CustomerController extends Controller
 
     public function paySplitBill(int $id)
     {
-        $userId = auth()->id();
-        $bill = DB::table('order_split_bills')->where('id', $id)->where('payer_id', $userId)->where('status', 'unpaid')->first();
+        $userId = auth()->id();$bill = DB::table('order_split_bills')->where('id', $id)->where('payer_id',$userId)->where('status', 'unpaid')->first();
 
         if (!$bill) {
             return back()->withErrors(['split' => 'Tagihan patungan tidak ditemukan atau sudah dibayar.']);
@@ -824,7 +821,7 @@ class CustomerController extends Controller
         DB::transaction(function () use ($bill) {
             DB::table('order_split_bills')->where('id', $bill->id)->update(['status' => 'paid', 'paid_at' => now()]);
 
-            $unpaidCount = DB::table('order_split_bills')->where('order_id', $bill->order_id)->where('status', 'unpaid')->count();
+            $unpaidCount = DB::table('order_split_bills')->where('order_id',$bill->order_id)->where('status', 'unpaid')->count();
             if ($unpaidCount === 0) {
                 DB::table('orders')->where('id', $bill->order_id)->update(['status' => 'paid']);
             }
@@ -833,9 +830,9 @@ class CustomerController extends Controller
         return back()->with('success', 'Tagihan patungan berhasil dibayar!');
     }
 
-    public function submitReview(Request $request, int $orderId)
+    public function submitReview(Request $request, int$orderId)
     {
-        $data = $request->validate([
+        $data =$request->validate([
             'rating' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:500',
         ]);
@@ -848,8 +845,7 @@ class CustomerController extends Controller
             ->whereIn('status', ['completed', 'rejected'])
             ->first();
 
-        if ($order && Schema::hasTable('store_reviews')) {
-            $alreadyReviewed = DB::table('store_reviews')
+        if ($order && Schema::hasTable('store_reviews')) {$alreadyReviewed = DB::table('store_reviews')
                 ->where('order_id', $order->id)
                 ->where('customer_id', $userId)
                 ->exists();
