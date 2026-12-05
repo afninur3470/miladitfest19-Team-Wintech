@@ -119,7 +119,7 @@ class KurirController extends Controller
                     ->orderByDesc('deliveries.id')
                     ->get()
                     ->map(function ($item) {
-                        $proofPath = $item->delivery_proof_photo ?? null;
+                        $proofPath = $item->delivery_proof_photo ?? ($item->proof_photo ?? null);
                         $item->delivery_proof_url = $proofPath
                             ? (str_starts_with($proofPath, 'http') ? $proofPath : asset('storage/' . ltrim(preg_replace('#^/?storage/#', '', $proofPath), '/')))
                             : null;
@@ -238,29 +238,53 @@ class KurirController extends Controller
             return back()->withErrors(['courier' => 'Data pengiriman tidak ditemukan.']);
         }
 
+        $currentStatus = strtolower((string) ($delivery->status ?? 'accepted'));
+        $nextStatus = $data['status'];
+
+        // Validasi urutan agar tombol tidak bisa diklik melompat atau diklik ulang
+        $validTransition = match ($nextStatus) {
+            'picked_up' => in_array($currentStatus, ['accepted', 'assigned', 'pending'], true),
+            'sedang_diantar' => in_array($currentStatus, ['picked_up', 'sudah_dijemput', 'sudah_dijemput_kurir'], true),
+            'delivered' => in_array($currentStatus, ['sedang_diantar', 'on_the_way'], true),
+            default => false,
+        };
+
+        if (!$validTransition) {
+            return back()->withErrors(['courier' => 'Status tidak dapat diperbarui karena tahap sebelumnya belum diselesaikan atau tahap ini sudah selesai.']);
+        }
+
         $proofPath = null;
-        if ($data['status'] === 'delivered' && $request->hasFile('delivery_proof_photo')) {
+        if ($nextStatus === 'delivered' && $request->hasFile('delivery_proof_photo')) {
             $proofPath = $request->file('delivery_proof_photo')->store('deliveries/proofs', 'public');
         }
 
-        DB::transaction(function () use ($delivery, $data, $proofPath) {
+        DB::transaction(function () use ($delivery, $nextStatus, $proofPath) {
             $deliveryUpdate = [
-                'status' => $data['status'],
+                'status' => $nextStatus,
                 'updated_at' => now(),
             ];
 
-            if ($proofPath && Schema::hasColumn('deliveries', 'delivery_proof_photo')) {
-                $deliveryUpdate['delivery_proof_photo'] = $proofPath;
+            if ($nextStatus === 'picked_up' && Schema::hasColumn('deliveries', 'picked_up_at')) {
+                $deliveryUpdate['picked_up_at'] = now();
             }
 
-            if ($data['status'] === 'delivered' && Schema::hasColumn('deliveries', 'delivered_at')) {
+            if ($proofPath) {
+                if (Schema::hasColumn('deliveries', 'delivery_proof_photo')) {
+                    $deliveryUpdate['delivery_proof_photo'] = $proofPath;
+                }
+                if (Schema::hasColumn('deliveries', 'proof_photo')) {
+                    $deliveryUpdate['proof_photo'] = $proofPath;
+                }
+            }
+
+            if ($nextStatus === 'delivered' && Schema::hasColumn('deliveries', 'delivered_at')) {
                 $deliveryUpdate['delivered_at'] = now();
             }
 
             DB::table('deliveries')->where('id', $delivery->id)->update($deliveryUpdate);
 
             if (Schema::hasTable('orders') && Schema::hasColumn('orders', 'status') && !empty($delivery->order_id)) {
-                $orderStatus = match ($data['status']) {
+                $orderStatus = match ($nextStatus) {
                     'picked_up' => 'sudah_dijemput_kurir',
                     'sedang_diantar' => 'sedang_diantar',
                     'delivered' => 'completed',
@@ -271,7 +295,11 @@ class KurirController extends Controller
                     'updated_at' => now(),
                 ];
 
-                if ($data['status'] === 'delivered' && Schema::hasColumn('orders', 'completed_at')) {
+                if ($proofPath && Schema::hasColumn('orders', 'delivery_proof_photo')) {
+                    $orderUpdate['delivery_proof_photo'] = $proofPath;
+                }
+
+                if ($nextStatus === 'delivered' && Schema::hasColumn('orders', 'completed_at')) {
                     $orderUpdate['completed_at'] = now();
                 }
 
@@ -279,10 +307,10 @@ class KurirController extends Controller
             }
         });
 
-        $msg = match ($data['status']) {
+        $msg = match ($nextStatus) {
             'picked_up' => 'Status berubah menjadi Sudah Dijemput Kurir di Customer dan Toko.',
             'sedang_diantar' => 'Status berubah menjadi Sedang Diantar di Customer dan Toko.',
-            'delivered' => 'Bukti foto tersimpan. Pesanan kini berstatus COMPLETED dan masuk ke Riwayat.',
+            'delivered' => 'Bukti foto tersimpan. Pesanan kini berstatus COMPLETED dan masuk ke Riwayat Selesai.',
         };
 
         return back()->with('success', $msg);

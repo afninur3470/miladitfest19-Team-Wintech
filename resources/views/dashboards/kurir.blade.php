@@ -40,8 +40,6 @@
             },
         };
     </script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -78,73 +76,33 @@
         .bg-yellow-bright {
             background-image: linear-gradient(135deg, #FEF08A 0%, #FBBF24 55%, #F59E0B 100%);
         }
-
-        #courierMap {
-            height: 320px;
-            width: 100%;
-            z-index: 10;
-        }
-
-        .kurir-tab.is-active {
-            background-image: linear-gradient(135deg, #FEF08A 0%, #FBBF24 55%, #F59E0B 100%);
-            color: #064E3B;
-            font-weight: 800;
-        }
     </style>
 </head>
 <body class="bg-surface text-ink antialiased selection:bg-amber-300 selection:text-emerald-950 overflow-x-hidden">
 
-    @php
-        $statsData = $stats ?? [
-            'available_count' => 0,
-            'active_count' => 0,
-            'completed_count' => 0,
-            'total_earnings' => 0,
-        ];
-        $availableList = $availableDeliveries ?? collect();
-        $activeList = $activeDeliveries ?? collect();
-        $completedList = $completedDeliveries ?? collect();
-        $suspended = (bool) ($isSuspended ?? false);
-        $verif = $verification ?? null;
-
-        $mapPoints = $availableList->concat($activeList)->map(function ($item) {
-            return [
-                'order_code' => $item->order_code ?? '-',
-                'status' => $item->order_status ?? ($item->status ?? 'available'),
-                'store_name' => $item->store_name ?? 'Gerai',
-                'pickup_address' => $item->pickup_address ?? ($item->store_address ?? ''),
-                'delivery_address' => $item->delivery_address ?? '',
-                'lat' => isset($item->delivery_lat) && $item->delivery_lat !== null ? (float) $item->delivery_lat : (isset($item->store_lat) && $item->store_lat !== null ? (float) $item->store_lat : 0.5702),
-                'lng' => isset($item->delivery_lng) && $item->delivery_lng !== null ? (float) $item->delivery_lng : (isset($item->store_lng) && $item->store_lng !== null ? (float) $item->store_lng : 101.4255),
-            ];
-        })->values();
-    @endphp
-
     <!-- Top Navigation Bar -->
-    <nav id="siteNav" aria-label="Navigasi Dashboard Kurir" class="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-emerald-900/10">
+    <nav class="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-emerald-900/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center gap-4">
             <div class="flex items-center gap-3 min-w-0">
-                <a href="{{ route('landing') }}" class="flex items-center gap-2.5 font-display font-extrabold text-base sm:text-lg tracking-tight text-ink group">
-                    <span class="w-9 h-9 rounded-xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shadow-xs ring-1 ring-amber-300/60">
+                <a href="{{ route('landing') }}" class="flex items-center gap-2.5 font-display font-extrabold text-base sm:text-lg tracking-tight text-ink group shrink-0">
+                    <span class="w-9 h-9 rounded-xl bg-yellow-bright text-[#064E3B] flex items-center justify-center shadow-xs ring-1 ring-amber-300/60 transition-transform duration-200 group-hover:scale-105">
                         <svg viewBox="0 0 28 28" class="w-5 h-5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                             <path d="M8 7V4.5C8 3.94772 8.44772 3.5 9 3.5H19C19.5523 3.5 20 3.94772 20 4.5V7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
                             <rect x="4" y="7" width="20" height="10" rx="2.5" fill="currentColor" />
                             <circle cx="20" cy="10.5" r="1.2" fill="#FEF9C3" />
                             <path d="M8 14.5H20V22.5C20 23.0523 19.5523 23.5 19 23.5H9C8.44772 23.5 8 23.0523 8 22.5V14.5Z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.8" />
+                            <path d="M11 18H17M11 20.5H15" stroke="#059669" stroke-width="1.6" stroke-linecap="round" />
                         </svg>
                     </span>
                     <span>KitaPrint <span class="text-[#059669]">Express</span></span>
                 </a>
-                <span class="hidden md:inline-flex items-center bg-yellow-bright/25 text-[#064E3B] border border-amber-300/80 text-xs font-bold px-2.5 py-0.5 rounded-full">
-                    {{ auth()->user()->name ?? 'Kurir' }}
-                    @if(!empty($verif->plate_number))
-                        &bull; <span class="font-mono-tech ml-1">{{ $verif->plate_number }}</span>
-                    @endif
+                <span class="hidden md:inline-flex items-center bg-yellow-bright/25 text-[#064E3B] border border-amber-300/80 text-xs font-bold px-2.5 py-0.5 rounded-full truncate">
+                    {{ auth()->user()->name }} • <span class="font-mono-tech ml-1">KURIR</span>
                 </span>
             </div>
 
-            <div class="flex items-center gap-2">
-                <a href="{{ route('landing') }}" class="min-h-[38px] inline-flex items-center justify-center bg-yellow-bright hover:brightness-105 text-[#064E3B] font-extrabold px-4 py-1.5 rounded-xl text-xs sm:text-sm transition-all">
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="{{ route('landing') }}" class="min-h-[38px] inline-flex items-center justify-center bg-yellow-bright hover:brightness-105 active:scale-[0.98] text-[#064E3B] font-extrabold px-4 py-1.5 rounded-xl text-xs sm:text-sm shadow-xs transition-all">
                     Beranda
                 </a>
                 <form action="{{ route('logout') }}" method="POST">
@@ -157,20 +115,32 @@
         </div>
     </nav>
 
+    @php
+        $statBox = $stats ?? [
+            'available_count' => 0,
+            'active_count' => 0,
+            'completed_count' => 0,
+            'total_earnings' => 0,
+        ];
+        $availList = $availableDeliveries ?? collect();
+        $activeList = $activeDeliveries ?? collect();
+        $completedList = $completedDeliveries ?? collect();
+    @endphp
+
     <!-- Hero Banner -->
     <header class="bg-gradient-to-br from-[#064E3B] via-[#059669] to-[#14B8A6] text-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-16">
             <div class="space-y-2">
                 <div class="inline-flex items-center gap-2 bg-yellow-bright text-[#064E3B] font-mono-tech text-[11px] font-extrabold px-3 py-1 rounded-full shadow-2xs">
                     <span>DASHBOARD KURIR</span>
-                    <span>&bull;</span>
-                    <span>{{ $suspended ? 'AKUN DIBEKUKAN' : 'ARMADA AKTIF' }}</span>
+                    <span>•</span>
+                    <span>PENGANTARAN CEPAT ≤ 3 KM</span>
                 </div>
                 <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight">
-                    Antar Dokumen Cetak Tepat Waktu
+                    Manajemen Pengantaran Kurir
                 </h1>
                 <p class="text-xs sm:text-sm text-emerald-50/95 max-w-2xl">
-                    Ambil tugas, lalu klik tombol tahap pengiriman secara bergantian: Sudah Dijemput &rarr; Sedang Diantar &rarr; Sudah Diantar (unggah bukti foto sampai).
+                    Ambil tugas pengantaran tersedia, perbarui status penjemputan hingga selesai secara berurutan, dan unggah bukti foto saat pesanan tiba di customer.
                 </p>
             </div>
         </div>
@@ -179,263 +149,237 @@
     <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 pb-14 space-y-6">
 
-        @if($suspended)
-            <div class="bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm font-bold">
-                Akun kurir Anda sedang dibekukan oleh Admin. Anda tidak dapat mengambil tugas pengiriman baru sampai akun diaktifkan kembali.
+        <!-- KPI Grid -->
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
+                <div class="text-xs font-bold text-[#065F46]">Siap Diambil</div>
+                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-ink mt-1">{{ $statBox['available_count'] }}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
+                <div class="text-xs font-bold text-[#065F46]">Pengiriman Aktif</div>
+                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">{{ $statBox['active_count'] }}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
+                <div class="text-xs font-bold text-[#065F46]">Riwayat Selesai</div>
+                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-[#065F46] mt-1">{{ $statBox['completed_count'] }}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
+                <div class="text-xs font-bold text-[#065F46]">Total Pendapatan</div>
+                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-[#065F46] mt-1">
+                    Rp{{ number_format($statBox['total_earnings'], 0, ',', '.') }}
+                </div>
+            </div>
+        </div>
+
+        @if(!empty($isSuspended))
+            <div class="bg-rose-50 border-l-4 border-rose-600 text-rose-900 px-5 py-3.5 rounded-xl border border-rose-200 text-sm font-semibold">
+                Akun kurir Anda sedang dibekukan oleh Admin. Anda tidak dapat mengambil tugas baru atau memperbarui status pengiriman.
             </div>
         @endif
 
+        <!-- Flash Alerts -->
         @if(session('success'))
             <div class="flex items-center justify-between bg-white border-l-4 border-[#10B981] text-emerald-950 px-5 py-3.5 rounded-xl border border-slate-200/80 text-sm font-medium">
                 <span>{{ session('success') }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
-
         @if($errors->any())
             <div class="flex items-center justify-between bg-white border-l-4 border-rose-500 text-rose-900 px-5 py-3.5 rounded-xl border border-rose-200 text-sm font-medium">
                 <span>{{ $errors->first() }}</span>
-                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">&#10005;</button>
+                <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-800 font-bold px-2 py-0.5 cursor-pointer">✕</button>
             </div>
         @endif
 
-        <!-- 4 KPI Cards -->
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
-                <div class="text-xs font-bold text-[#065F46]">Tugas Tersedia</div>
-                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-ink mt-1">
-                    {{ $statsData['available_count'] }}
-                </div>
-                <div class="text-xs text-ink-muted mt-1">Siap diambil kurir</div>
-            </div>
-
-            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
-                <div class="text-xs font-bold text-[#065F46]">Pesanan Aktif</div>
-                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-ink mt-1">
-                    {{ $statsData['active_count'] }}
-                </div>
-                <div class="text-xs text-ink-muted mt-1">Belum completed</div>
-            </div>
-
-            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
-                <div class="text-xs font-bold text-[#065F46]">Riwayat (Completed)</div>
-                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-[#065F46] mt-1">
-                    {{ $statsData['completed_count'] }}
-                </div>
-                <div class="text-xs text-ink-muted mt-1">Sudah berstatus completed</div>
-            </div>
-
-            <div class="bg-white rounded-2xl p-5 border border-amber-300/80 shadow-xs">
-                <div class="text-xs font-bold text-amber-800">Total Pendapatan</div>
-                <div class="font-mono-tech text-2xl sm:text-3xl font-extrabold text-amber-700 mt-1">
-                    Rp{{ number_format($statsData['total_earnings'], 0, ',', '.') }}
-                </div>
-                <div class="text-xs text-ink-muted mt-1">Pesanan completed</div>
-            </div>
-        </div>
-
-        <!-- Peta Titik Jemput & Pengantaran -->
-        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div class="p-5 sm:p-6 border-b border-slate-100">
+        <!-- 1. DAFTAR PENGIRIMAN SIAP DIAMBIL -->
+        <section class="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-4">
+            <div class="pb-3 border-b border-slate-100">
                 <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#064E3B] bg-yellow-bright px-2.5 py-1 rounded-md">
-                    Peta Rute Pengantaran
+                    Tugas Tersedia
                 </span>
                 <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
-                    Titik Jemput Gerai &amp; Tujuan Konsumen
+                    Daftar Pengiriman Siap Diambil
                 </h2>
-                <p class="text-xs text-ink-muted mt-0.5">
-                    Menampilkan lokasi tugas pengiriman yang tersedia maupun yang sedang aktif.
-                </p>
-            </div>
-            <div id="courierMap"></div>
-        </section>
-
-        <!-- Navigasi Tab Kurir -->
-        <div class="grid sm:grid-cols-3 gap-2.5 bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs">
-            <button type="button" data-kurir-tab="tersedia" onclick="switchKurirTab('tersedia')" class="kurir-tab min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-surface transition cursor-pointer flex items-center justify-between">
-                <span>Tugas Tersedia</span>
-                <span class="font-mono-tech text-xs font-extrabold px-2 py-0.5 rounded-full bg-surface-muted text-[#065F46]">{{ $availableList->count() }}</span>
-            </button>
-            <button type="button" data-kurir-tab="aktif" onclick="switchKurirTab('aktif')" class="kurir-tab min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-surface transition cursor-pointer flex items-center justify-between">
-                <span>Pesanan Aktif</span>
-                <span class="font-mono-tech text-xs font-extrabold px-2 py-0.5 rounded-full bg-surface-muted text-[#065F46]">{{ $activeList->count() }}</span>
-            </button>
-            <button type="button" data-kurir-tab="riwayat" onclick="switchKurirTab('riwayat')" class="kurir-tab min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-surface transition cursor-pointer flex items-center justify-between">
-                <span>Riwayat (Completed)</span>
-                <span class="font-mono-tech text-xs font-extrabold px-2 py-0.5 rounded-full bg-surface-muted text-[#065F46]">{{ $completedList->count() }}</span>
-            </button>
-        </div>
-
-        <!-- TAB 1: TUGAS TERSEDIA -->
-        <section id="kurir-panel-tersedia" class="kurir-panel bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-4">
-            <div class="pb-3 border-b border-slate-100">
-                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink">Tugas Pengantaran Tersedia</h2>
-                <p class="text-xs text-ink-muted mt-0.5">Klik "Ambil Tugas" untuk mengubah status pesanan menjadi Diproses dan mulai menjemput.</p>
             </div>
 
-            <div class="space-y-3.5">
-                @forelse($availableList as $item)
-                    <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-3">
+                @forelse($availList as $delivery)
+                    <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono-tech font-extrabold text-sm text-[#065F46]">{{ $item->order_code }}</span>
-                                @if(!empty($item->is_express))
-                                    <span class="font-mono-tech text-[10px] font-extrabold bg-yellow-bright text-[#064E3B] px-2 py-0.5 rounded">KILAT</span>
+                                <span class="font-mono-tech font-extrabold text-sm sm:text-base text-[#065F46]">{{ $delivery->order_code }}</span>
+                                <span class="text-xs text-ink-muted">• {{ $delivery->store_name ?? 'Gerai Mitra' }}</span>
+                                @if(!empty($delivery->is_express))
+                                    <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                                        KILAT
+                                    </span>
                                 @endif
-                                <span class="font-mono-tech text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                                    Ongkir Kurir: Rp{{ number_format((int) ($item->courier_earning ?? 2000), 0, ',', '.') }}
-                                </span>
                             </div>
-                            <div class="text-xs sm:text-sm font-bold text-ink">
-                                Jemput di: {{ $item->store_name }} <span class="font-normal text-ink-muted">({{ $item->pickup_address ?? $item->store_address }})</span>
+                            <div class="text-xs text-ink-muted">
+                                Ambil di: <strong class="text-ink">{{ $delivery->store_address ?? '-' }}</strong>
                             </div>
-                            <div class="text-xs text-slate-700">
-                                Antar ke: <strong>{{ $item->delivery_address }}</strong>
-                                @if(!empty($item->customer_name))
-                                    &bull; Konsumen: {{ $item->customer_name }}
+                            <div class="text-xs text-ink-muted">
+                                Tujuan: <strong class="text-ink">{{ $delivery->delivery_address ?? '-' }}</strong>
+                                @if(!empty($delivery->customer_name))
+                                    <span>({{ $delivery->customer_name }}{{ !empty($delivery->customer_phone) ? ' • ' . $delivery->customer_phone : '' }})</span>
                                 @endif
                             </div>
                         </div>
 
-                        <form action="{{ route('kurir.deliveries.accept', $item->id) }}" method="POST">
+                        <form action="{{ route('kurir.deliveries.accept', $delivery->id) }}" method="POST" class="shrink-0">
                             @csrf
-                            <button type="submit" {{ $suspended ? 'disabled' : '' }} class="bg-yellow-bright hover:brightness-105 disabled:opacity-50 text-[#064E3B] font-extrabold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition cursor-pointer disabled:cursor-not-allowed">
+                            <button
+                                type="submit"
+                                @disabled(!empty($isSuspended))
+                                class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all {{ !empty($isSuspended) ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-yellow-bright hover:brightness-105 text-[#064E3B] cursor-pointer' }}"
+                            >
                                 Ambil Tugas
                             </button>
                         </form>
                     </div>
                 @empty
-                    <div class="p-8 text-center text-xs sm:text-sm text-ink-muted bg-surface rounded-xl border border-dashed border-slate-200">
-                        Belum ada tugas pengantaran yang tersedia saat ini.
+                    <div class="p-8 text-center text-ink-muted text-sm bg-surface rounded-xl border border-slate-200/70">
+                        Belum ada tugas pengiriman baru yang tersedia saat ini.
                     </div>
                 @endforelse
             </div>
         </section>
 
-        <!-- TAB 2: PESANAN AKTIF KURIR (TOMBOL MUNCUL BERGANTIAN) -->
-        <section id="kurir-panel-aktif" class="kurir-panel hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-4">
+        <!-- 2. PENGIRIMAN AKTIF -->
+        <section class="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-4">
             <div class="pb-3 border-b border-slate-100">
-                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink">Pesanan Aktif Kurir</h2>
-                <p class="text-xs text-ink-muted mt-0.5">Tombol muncul bergantian: Sudah Dijemput &rarr; Sedang Diantar &rarr; Sudah Diantar (unggah bukti foto sampai).</p>
+                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#065F46] bg-surface-muted px-2.5 py-1 rounded-md">
+                    Pengiriman Aktif
+                </span>
+                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
+                    Update Status Penjemputan & Bukti Foto Pengantaran
+                </h2>
             </div>
 
-            <div class="space-y-3.5">
-                @forelse($activeList as $item)
+            <div class="space-y-4">
+                @forelse($activeList as $delivery)
                     @php
-                        $ordStatus = strtolower((string) ($item->order_status ?? 'diproses'));
-                        $statusBadge = match ($ordStatus) {
-                            'sudah_dijemput_kurir' => 'Sudah Dijemput Kurir',
-                            'sedang_diantar' => 'Sedang Diantar',
-                            default => 'Diproses',
+                        $deliveryStatus = strtolower((string) ($delivery->status ?? 'accepted'));
+                        $isPickedUp = in_array($deliveryStatus, ['picked_up', 'sudah_dijemput', 'sudah_dijemput_kurir', 'sedang_diantar', 'on_the_way', 'delivered', 'completed'], true);
+                        $isOnTheWay = in_array($deliveryStatus, ['sedang_diantar', 'on_the_way', 'delivered', 'completed'], true);
+                        $isDelivered = in_array($deliveryStatus, ['delivered', 'completed'], true);
+
+                        $statusBadgeLabel = match ($deliveryStatus) {
+                            'picked_up', 'sudah_dijemput', 'sudah_dijemput_kurir' => 'SUDAH DIJEMPUT',
+                            'sedang_diantar', 'on_the_way' => 'SEDANG DIANTAR',
+                            'delivered', 'completed' => 'COMPLETED',
+                            default => strtoupper(str_replace('_', ' ', $deliveryStatus)),
                         };
-                        $isPickedUpOrLater = in_array($ordStatus, ['sudah_dijemput_kurir', 'sedang_diantar'], true);
-                        $isSedangDiantar = $ordStatus === 'sedang_diantar';
                     @endphp
-                    <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
+
+                    <div class="bg-surface border border-slate-200/90 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono-tech font-extrabold text-sm text-[#065F46]">{{ $item->order_code }}</span>
-                                    <span class="font-mono-tech text-[11px] font-extrabold uppercase bg-yellow-bright text-[#064E3B] px-2.5 py-0.5 rounded-full">
-                                        {{ $statusBadge }}
-                                    </span>
-                                </div>
-                                <div class="text-xs sm:text-sm font-bold text-ink">
-                                    Gerai: {{ $item->store_name }} &rarr; Tujuan: {{ $item->delivery_address }}
+                                    <span class="font-mono-tech font-extrabold text-sm sm:text-base text-[#065F46]">{{ $delivery->order_code }}</span>
+                                    <span class="text-xs text-ink-muted">• {{ $delivery->store_name ?? 'Gerai Mitra' }}</span>
                                 </div>
                                 <div class="text-xs text-ink-muted">
-                                    Konsumen: <strong class="text-ink">{{ $item->customer_name ?? '-' }}</strong>
-                                    @if(!empty($item->customer_phone))
-                                        &bull; WA: <span class="font-mono-tech text-ink">{{ $item->customer_phone }}</span>
+                                    Tujuan: <strong class="text-ink">{{ $delivery->delivery_address ?? '-' }}</strong>
+                                    @if(!empty($delivery->customer_name))
+                                        <span>({{ $delivery->customer_name }}{{ !empty($delivery->customer_phone) ? ' • ' . $delivery->customer_phone : '' }})</span>
                                     @endif
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2">
-                                @if(!$isPickedUpOrLater)
-                                    <form action="{{ route('kurir.deliveries.status', $item->id) }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="status" value="picked_up">
-                                        <button type="submit" {{ $suspended ? 'disabled' : '' }} class="bg-[#065F46] hover:bg-[#059669] text-white font-extrabold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
-                                            Sudah Dijemput
-                                        </button>
-                                    </form>
-                                @elseif(!$isSedangDiantar)
-                                    <form action="{{ route('kurir.deliveries.status', $item->id) }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="status" value="sedang_diantar">
-                                        <button type="submit" {{ $suspended ? 'disabled' : '' }} class="bg-amber-400 hover:bg-amber-500 text-[#064E3B] font-extrabold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
-                                            Sedang Diantar
-                                        </button>
-                                    </form>
-                                @else
-                                    <button type="button" {{ $suspended ? 'disabled' : '' }} onclick="openDeliveryProofBox('proofBox-{{ $item->id }}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
-                                        Sudah Diantar
-                                    </button>
-                                @endif
-                            </div>
+                            <span class="font-mono-tech text-[11px] font-extrabold uppercase bg-yellow-bright text-[#064E3B] px-3 py-1 rounded-full">
+                                {{ $statusBadgeLabel }}
+                            </span>
                         </div>
 
-                        @if($isSedangDiantar)
-                            <form id="proofBox-{{ $item->id }}" action="{{ route('kurir.deliveries.status', $item->id) }}" method="POST" enctype="multipart/form-data" class="hidden bg-white border border-emerald-500/25 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <!-- 3 Tombol Berurutan (Non-aktif otomatis sesuai tahap; bukti foto hanya muncul saat klik Sudah Diantar) -->
+                        <div class="bg-white border border-slate-200/80 rounded-xl p-3.5 flex flex-wrap items-center gap-2.5">
+                            <!-- Tahap 1: Sudah Dijemput -->
+                            <form action="{{ route('kurir.deliveries.status', $delivery->id) }}" method="POST">
                                 @csrf
-                                <input type="hidden" name="status" value="delivered">
-                                <div class="space-y-1 flex-1 min-w-[220px]">
-                                    <label class="font-mono-tech block text-[10px] font-bold uppercase text-[#065F46]">
-                                        Masukkan Bukti Foto Pesanan Sudah Sampai
-                                    </label>
-                                    <input type="file" name="delivery_proof_photo" accept="image/jpeg,image/png,image/webp" required class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-yellow-bright file:text-[#064E3B] cursor-pointer">
-                                </div>
-                                <button type="submit" {{ $suspended ? 'disabled' : '' }} class="bg-[#065F46] hover:bg-[#059669] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs transition cursor-pointer">
-                                    Kirim Foto &amp; Selesaikan
+                                <input type="hidden" name="status" value="picked_up">
+                                <button
+                                    type="submit"
+                                    @disabled($isPickedUp || !empty($isSuspended))
+                                    class="px-4 py-2 rounded-xl text-xs font-extrabold transition-all {{ ($isPickedUp || !empty($isSuspended)) ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#065F46] hover:bg-[#059669] text-white cursor-pointer' }}"
+                                >
+                                    {{ $isPickedUp ? '✓ Sudah Dijemput' : 'Sudah Dijemput' }}
                                 </button>
                             </form>
-                        @endif
+
+                            <!-- Tahap 2: Sedang Diantar (Aktif hanya setelah Sudah Dijemput) -->
+                            <form action="{{ route('kurir.deliveries.status', $delivery->id) }}" method="POST">
+                                @csrf
+                                <input type="hidden" name="status" value="sedang_diantar">
+                                <button
+                                    type="submit"
+                                    @disabled(!$isPickedUp || $isOnTheWay || !empty($isSuspended))
+                                    class="px-4 py-2 rounded-xl text-xs font-extrabold transition-all {{ (!$isPickedUp || $isOnTheWay || !empty($isSuspended)) ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-yellow-bright hover:brightness-105 text-[#064E3B] cursor-pointer' }}"
+                                >
+                                    {{ $isOnTheWay ? '✓ Sedang Diantar' : 'Sedang Diantar' }}
+                                </button>
+                            </form>
+
+                            <!-- Tahap 3: Sudah Diantar (Aktif hanya setelah Sedang Diantar -> Buka Modal Upload Foto) -->
+                            <button
+                                type="button"
+                                @disabled(!$isOnTheWay || $isDelivered || !empty($isSuspended))
+                                onclick="openProofUploadModal('{{ route('kurir.deliveries.status', $delivery->id) }}', '{{ $delivery->order_code }}')"
+                                class="px-4 py-2 rounded-xl text-xs font-extrabold transition-all {{ (!$isOnTheWay || $isDelivered || !empty($isSuspended)) ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#064E3B] hover:bg-[#059669] text-white cursor-pointer' }}"
+                            >
+                                {{ $isDelivered ? '✓ Sudah Diantar' : 'Sudah Diantar' }}
+                            </button>
+                        </div>
                     </div>
                 @empty
-                    <div class="p-8 text-center text-xs sm:text-sm text-ink-muted bg-surface rounded-xl border border-dashed border-slate-200">
-                        Belum ada pesanan aktif yang sedang ditangani.
+                    <div class="p-8 text-center text-ink-muted text-sm bg-surface rounded-xl border border-slate-200/70">
+                        Belum ada pengiriman aktif saat ini.
                     </div>
                 @endforelse
             </div>
         </section>
 
-        <!-- TAB 3: RIWAYAT (HANYA PESANAN COMPLETED) -->
-        <section id="kurir-panel-riwayat" class="kurir-panel hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-4">
+        <!-- 3. RIWAYAT SELESAI -->
+        <section class="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200/90 shadow-xs space-y-4">
             <div class="pb-3 border-b border-slate-100">
-                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink">Riwayat Pengiriman (Completed)</h2>
-                <p class="text-xs text-ink-muted mt-0.5">Hanya pesanan yang sudah berstatus completed yang tampil di riwayat.</p>
+                <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#065F46] bg-surface-muted px-2.5 py-1 rounded-md">
+                    Riwayat Selesai
+                </span>
+                <h2 class="font-display text-lg sm:text-xl font-extrabold text-ink mt-2 tracking-tight">
+                    Daftar Pengiriman Selesai
+                </h2>
             </div>
 
-            <div class="space-y-3.5">
-                @forelse($completedList as $item)
+            <div class="space-y-3">
+                @forelse($completedList as $delivery)
                     <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono-tech font-extrabold text-sm text-[#065F46]">{{ $item->order_code }}</span>
-                                <span class="font-mono-tech text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                                    COMPLETED
-                                </span>
+                                <span class="font-mono-tech font-extrabold text-sm text-[#065F46]">{{ $delivery->order_code }}</span>
+                                <span class="text-xs text-ink-muted">• {{ $delivery->store_name ?? 'Gerai Mitra' }}</span>
                             </div>
-                            <div class="text-xs sm:text-sm font-bold text-ink">
-                                {{ $item->store_name }} &rarr; {{ $item->delivery_address }}
+                            <div class="text-xs text-ink-muted">
+                                Tujuan: <strong class="text-ink">{{ $delivery->delivery_address ?? '-' }}</strong>
                             </div>
-                            @if(!empty($item->delivery_proof_url))
-                                <div class="pt-1">
-                                    <a href="{{ $item->delivery_proof_url }}" target="_blank" class="text-xs font-bold text-[#059669] underline">
-                                        Lihat Bukti Foto Sampai &rarr;
-                                    </a>
-                                </div>
-                            @endif
+                            <div class="font-mono-tech text-xs font-bold text-[#065F46]">
+                                Pendapatan: Rp{{ number_format((int) ($delivery->courier_earning ?? 2000), 0, ',', '.') }}
+                            </div>
                         </div>
 
-                        <div class="font-mono-tech text-xs sm:text-sm font-extrabold text-[#065F46]">
-                            +Rp{{ number_format((int) ($item->courier_earning ?? 2000), 0, ',', '.') }}
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if(!empty($delivery->delivery_proof_url))
+                                <a href="{{ $delivery->delivery_proof_url }}" target="_blank" class="bg-white hover:bg-emerald-50 border border-[#059669]/40 text-[#065F46] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors">
+                                    Lihat Bukti Foto
+                                </a>
+                            @endif
+                            <span class="font-mono-tech text-[11px] font-extrabold uppercase bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+                                COMPLETED
+                            </span>
                         </div>
                     </div>
                 @empty
-                    <div class="p-8 text-center text-xs sm:text-sm text-ink-muted bg-surface rounded-xl border border-dashed border-slate-200">
-                        Belum ada riwayat pengiriman yang berstatus completed.
+                    <div class="p-8 text-center text-ink-muted text-sm bg-surface rounded-xl border border-slate-200/70">
+                        Belum ada pengiriman yang selesai.
                     </div>
                 @endforelse
             </div>
@@ -443,53 +387,73 @@
 
     </main>
 
+    <!-- Modal Upload Bukti Foto (Baru Muncul Saat Tombol Sudah Diantar Diklik) -->
+    <div id="proofUploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 bg-gradient-to-r from-[#064E3B] to-[#059669] text-white flex items-center justify-between">
+                <div>
+                    <span class="font-mono-tech text-[10px] font-bold uppercase tracking-wider bg-yellow-bright text-[#064E3B] px-2 py-0.5 rounded">
+                        Konfirmasi Selesai
+                    </span>
+                    <h3 class="font-display font-extrabold text-base mt-1">
+                        Unggah Bukti Foto <span id="proofModalOrderCode" class="font-mono-tech"></span>
+                    </h3>
+                </div>
+                <button type="button" onclick="closeProofUploadModal()" class="text-white/80 hover:text-white text-lg font-bold px-2 cursor-pointer">✕</button>
+            </div>
+
+            <form id="proofUploadForm" action="" method="POST" enctype="multipart/form-data" class="p-5 space-y-4">
+                @csrf
+                <input type="hidden" name="status" value="delivered">
+
+                <div class="space-y-1.5">
+                    <label for="proofPhotoInput" class="font-mono-tech block text-[11px] font-bold uppercase text-slate-700">
+                        Foto Bukti Pengantaran (JPG / PNG / WEBP)
+                    </label>
+                    <input
+                        type="file"
+                        name="delivery_proof_photo"
+                        id="proofPhotoInput"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        required
+                        class="w-full bg-surface border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-yellow-bright file:text-[#064E3B] hover:file:brightness-105 cursor-pointer"
+                    >
+                    <p class="text-[11px] text-ink-muted">
+                        Setelah foto diunggah, status pesanan otomatis berubah menjadi <strong>Completed</strong> di sisi Customer dan Toko.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeProofUploadModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-surface cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="bg-[#065F46] hover:bg-[#059669] text-white font-extrabold px-4 py-2 rounded-xl text-xs shadow-2xs cursor-pointer">
+                        Kirim Bukti & Selesaikan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
-        const MAP_POINTS = @json($mapPoints);
+        function openProofUploadModal(actionUrl, orderCode) {
+            const modal = document.getElementById('proofUploadModal');
+            const form = document.getElementById('proofUploadForm');
+            const codeEl = document.getElementById('proofModalOrderCode');
+            const inputEl = document.getElementById('proofPhotoInput');
 
-        function switchKurirTab(tabName) {
-            document.querySelectorAll('.kurir-panel').forEach(p => p.classList.add('hidden'));
-            const activePanel = document.getElementById('kurir-panel-' + tabName);
-            if (activePanel) activePanel.classList.remove('hidden');
-
-            document.querySelectorAll('.kurir-tab').forEach(btn => {
-                btn.classList.toggle('is-active', btn.getAttribute('data-kurir-tab') === tabName);
-            });
+            if (!modal || !form) return;
+            form.action = actionUrl;
+            if (codeEl) codeEl.textContent = orderCode ? '(' + orderCode + ')' : '';
+            if (inputEl) inputEl.value = '';
+            modal.classList.remove('hidden');
         }
 
-        function openDeliveryProofBox(boxId) {
-            const el = document.getElementById(boxId);
-            if (el) {
-                el.classList.remove('hidden');
-                const fileInput = el.querySelector('input[type="file"]');
-                if (fileInput) fileInput.focus();
-            }
+        function closeProofUploadModal() {
+            const modal = document.getElementById('proofUploadModal');
+            if (modal) modal.classList.add('hidden');
         }
-
-        function initCourierMap() {
-            const mapEl = document.getElementById('courierMap');
-            if (!mapEl || typeof L === 'undefined') return;
-
-            const defaultLat = MAP_POINTS.length > 0 && MAP_POINTS[0].lat ? MAP_POINTS[0].lat : 0.5702;
-            const defaultLng = MAP_POINTS.length > 0 && MAP_POINTS[0].lng ? MAP_POINTS[0].lng : 101.4255;
-
-            const courierMap = L.map('courierMap').setView([defaultLat, defaultLng], 14);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
-            }).addTo(courierMap);
-
-            MAP_POINTS.forEach(pt => {
-                if (!pt.lat || !pt.lng) return;
-                L.marker([pt.lat, pt.lng])
-                    .addTo(courierMap)
-                    .bindPopup(`<strong>${pt.order_code}</strong><br>${pt.store_name}<br><span style="font-size:12px;">${pt.delivery_address || pt.pickup_address}</span>`);
-            });
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            switchKurirTab('tersedia');
-            initCourierMap();
-        });
     </script>
 </body>
 </html>
