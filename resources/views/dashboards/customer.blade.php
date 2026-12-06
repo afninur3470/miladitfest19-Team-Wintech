@@ -314,6 +314,34 @@
                 return (string) $rawDate;
             }
         };
+
+        $resolveDeliveryProofUrls = function ($order): array {
+            $rawProof = $order->delivery_proof_photo
+                ?? ($order->delivery_proof_path
+                ?? ($order->proof_photo
+                ?? ($order->proof_path
+                ?? ($order->photo_path
+                ?? ($order->delivery_proof_url ?? null)))));
+
+            if (empty($rawProof)) {
+                return ['primary' => null, 'fallback' => null];
+            }
+
+            if (str_starts_with((string) $rawProof, 'http://') || str_starts_with((string) $rawProof, 'https://')) {
+                return ['primary' => (string) $rawProof, 'fallback' => null];
+            }
+
+            $cleanProof = ltrim(preg_replace('#^/?(storage|public)/#', '', (string) $rawProof), '/');
+            $primaryUrl = \Illuminate\Support\Facades\Route::has('media.public')
+                ? route('media.public', ['path' => $cleanProof])
+                : asset('storage/' . $cleanProof);
+            $fallbackUrl = asset('storage/' . $cleanProof);
+
+            return [
+                'primary' => $primaryUrl,
+                'fallback' => $primaryUrl !== $fallbackUrl ? $fallbackUrl : null,
+            ];
+        };
     @endphp
 
     <!-- Hero Dashboard Banner -->
@@ -1006,6 +1034,9 @@
                         $payMethod = strtolower((string) ($order->payment_method ?? 'cod'));
                         $isDigitalPaid = in_array($payMethod, $nonCodMethods, true) || !empty($order->payment_proof);
                         $rejectMsgs = $order->reject_messages ?? collect();
+                        $proofUrls = $resolveDeliveryProofUrls($order);
+                        $proofSrc = $proofUrls['primary'];
+                        $proofFallback = $proofUrls['fallback'];
                     @endphp
                     <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
@@ -1031,24 +1062,6 @@
 
                         @if($isCompleted)
                             @php
-                                $rawProof = $order->delivery_proof_url
-                                    ?? ($order->delivery_proof_photo
-                                    ?? ($order->proof_photo
-                                    ?? ($order->proof_path
-                                    ?? ($order->photo_path ?? null))));
-
-                                $proofSrc = null;
-                                if (!empty($rawProof)) {
-                                    if (str_starts_with((string) $rawProof, 'http://') || str_starts_with((string) $rawProof, 'https://')) {
-                                        $proofSrc = $rawProof;
-                                    } else {
-                                        $cleanProof = ltrim(preg_replace('#^/?storage/#', '', (string) $rawProof), '/');
-                                        $proofSrc = \Illuminate\Support\Facades\Route::has('media.public')
-                                            ? route('media.public', ['path' => $cleanProof])
-                                            : asset('storage/' . $cleanProof);
-                                    }
-                                }
-
                                 $storeRatingVal = null;
                                 $storeCommentVal = '';
                                 if (!empty($rev)) {
@@ -1116,14 +1129,22 @@
                                 @endif
                             </div>
 
-                            <div id="deliveryProofBox-{{ $order->id }}" class="hidden bg-white border border-emerald-500/25 rounded-xl p-3.5 space-y-2">
+                            <div id="deliveryProofBox-{{ $order->id }}" class="bg-white border border-emerald-500/25 rounded-xl p-3.5 space-y-2">
                                 <span class="font-mono-tech block text-[10px] font-bold uppercase tracking-wider text-[#065F46]">
                                     Bukti Foto Pesanan Selesai Diantar
                                 </span>
                                 @if(!empty($proofSrc))
                                     <div class="space-y-2">
                                         <a href="{{ $proofSrc }}" target="_blank" class="inline-block">
-                                            <img src="{{ $proofSrc }}" alt="Bukti Foto Pengantaran {{ $order->order_code }}" class="w-56 max-h-48 object-cover rounded-xl border border-slate-200">
+                                            <img
+                                                src="{{ $proofSrc }}"
+                                                @if(!empty($proofFallback))
+                                                    data-fallback="{{ $proofFallback }}"
+                                                    onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){ this.src = this.dataset.fallback; }"
+                                                @endif
+                                                alt="Bukti Foto Pengantaran {{ $order->order_code }}"
+                                                class="w-56 max-h-48 object-cover rounded-xl border border-slate-200 bg-slate-50"
+                                            >
                                         </a>
                                         <div>
                                             <a href="{{ $proofSrc }}" target="_blank" class="text-xs font-bold text-[#065F46] hover:underline">

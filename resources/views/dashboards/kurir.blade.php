@@ -125,6 +125,61 @@
         $availList = $availableDeliveries ?? collect();
         $activeList = $activeDeliveries ?? collect();
         $completedList = $completedDeliveries ?? collect();
+
+        $resolveJarakDanOngkir = function ($delivery): array {
+            $rawDist = $delivery->distance_km
+                ?? ($delivery->delivery_distance
+                ?? ($delivery->distance
+                ?? ($delivery->jarak_km
+                ?? ($delivery->jarak ?? null))));
+
+            $distKm = null;
+            if ($rawDist !== null && $rawDist !== '' && is_numeric($rawDist)) {
+                $distKm = max(0.0, (float) $rawDist);
+            } else {
+                $sLat = $delivery->store_latitude ?? ($delivery->store_lat ?? null);
+                $sLng = $delivery->store_longitude ?? ($delivery->store_lng ?? null);
+                $dLat = $delivery->delivery_latitude ?? ($delivery->delivery_lat ?? ($delivery->dest_lat ?? null));
+                $dLng = $delivery->delivery_longitude ?? ($delivery->delivery_lng ?? ($delivery->dest_lng ?? null));
+
+                if (is_numeric($sLat) && is_numeric($sLng) && is_numeric($dLat) && is_numeric($dLng)) {
+                    $earthRadius = 6371.0;
+                    $dLatRad = deg2rad((float) $dLat - (float) $sLat);
+                    $dLngRad = deg2rad((float) $dLng - (float) $sLng);
+                    $a = sin($dLatRad / 2) ** 2
+                        + cos(deg2rad((float) $sLat)) * cos(deg2rad((float) $dLat)) * (sin($dLngRad / 2) ** 2);
+                    $distKm = $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
+                }
+            }
+
+            $rawFee = $delivery->calculated_earning
+                ?? ($delivery->courier_earning
+                ?? ($delivery->delivery_fee
+                ?? ($delivery->shipping_fee
+                ?? ($delivery->courier_fee
+                ?? ($delivery->ongkir ?? null)))));
+
+            if ($rawFee !== null && $rawFee !== '' && is_numeric($rawFee) && (int) $rawFee > 0) {
+                $ongkir = (int) $rawFee;
+            } elseif ($distKm !== null) {
+                $tierKm = min(3, max(1, (int) ceil($distKm > 0 ? $distKm : 1)));
+                $ongkir = $tierKm * 3000;
+            } else {
+                $ongkir = 3000;
+            }
+
+            if ($distKm !== null) {
+                $jarakLabel = number_format($distKm, 2, '.', '') . ' km';
+            } else {
+                $estKm = max(1, (int) round($ongkir / 3000));
+                $jarakLabel = '≤ ' . $estKm . '.00 km';
+            }
+
+            return [
+                'jarak' => $jarakLabel,
+                'ongkir' => $ongkir,
+            ];
+        };
     @endphp
 
     <!-- Hero Banner -->
@@ -204,8 +259,11 @@
 
             <div class="space-y-3">
                 @forelse($availList as $delivery)
+                    @php
+                        $infoTugas = $resolveJarakDanOngkir($delivery);
+                    @endphp
                     <div class="bg-surface border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="space-y-1">
+                        <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono-tech font-extrabold text-sm sm:text-base text-[#065F46]">{{ $delivery->order_code }}</span>
                                 <span class="text-xs text-ink-muted">&bull; {{ $delivery->store_name ?? 'Gerai Mitra' }}</span>
@@ -223,6 +281,18 @@
                                 @if(!empty($delivery->customer_name))
                                     <span>({{ $delivery->customer_name }}{{ !empty($delivery->customer_phone) ? ' &bull; ' . $delivery->customer_phone : '' }})</span>
                                 @endif
+                            </div>
+
+                            <!-- Keterangan Jarak & Ongkir -->
+                            <div class="pt-1 flex flex-wrap items-center gap-2">
+                                <span class="font-mono-tech inline-flex items-center gap-1.5 bg-surface-muted text-[#065F46] border border-[#059669]/25 px-3 py-1 rounded-lg text-xs font-extrabold">
+                                    <span>Jarak:</span>
+                                    <span>{{ $infoTugas['jarak'] }}</span>
+                                </span>
+                                <span class="font-mono-tech inline-flex items-center gap-1.5 bg-amber-100 text-[#064E3B] border border-amber-300 px-3 py-1 rounded-lg text-xs font-extrabold">
+                                    <span>Ongkir:</span>
+                                    <span>Rp{{ number_format($infoTugas['ongkir'], 0, ',', '.') }}</span>
+                                </span>
                             </div>
                         </div>
 
@@ -263,6 +333,7 @@
                         $isPickedUp = in_array($deliveryStatus, ['picked_up', 'sudah_dijemput', 'sudah_dijemput_kurir', 'sedang_diantar', 'on_the_way', 'delivered', 'completed'], true);
                         $isOnTheWay = in_array($deliveryStatus, ['sedang_diantar', 'on_the_way', 'delivered', 'completed'], true);
                         $isDelivered = in_array($deliveryStatus, ['delivered', 'completed'], true);
+                        $infoAktif = $resolveJarakDanOngkir($delivery);
 
                         $statusBadgeLabel = match ($deliveryStatus) {
                             'picked_up', 'sudah_dijemput', 'sudah_dijemput_kurir' => 'SUDAH DIJEMPUT',
@@ -274,7 +345,7 @@
 
                     <div class="bg-surface border border-slate-200/90 rounded-2xl p-5 space-y-4">
                         <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="space-y-1">
+                            <div class="space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-mono-tech font-extrabold text-sm sm:text-base text-[#065F46]">{{ $delivery->order_code }}</span>
                                     <span class="text-xs text-ink-muted">&bull; {{ $delivery->store_name ?? 'Gerai Mitra' }}</span>
@@ -284,6 +355,16 @@
                                     @if(!empty($delivery->customer_name))
                                         <span>({{ $delivery->customer_name }}{{ !empty($delivery->customer_phone) ? ' &bull; ' . $delivery->customer_phone : '' }})</span>
                                     @endif
+                                </div>
+                                <div class="pt-0.5 flex flex-wrap items-center gap-2">
+                                    <span class="font-mono-tech inline-flex items-center gap-1.5 bg-surface-muted text-[#065F46] border border-[#059669]/25 px-3 py-1 rounded-lg text-xs font-extrabold">
+                                        <span>Jarak:</span>
+                                        <span>{{ $infoAktif['jarak'] }}</span>
+                                    </span>
+                                    <span class="font-mono-tech inline-flex items-center gap-1.5 bg-amber-100 text-[#064E3B] border border-amber-300 px-3 py-1 rounded-lg text-xs font-extrabold">
+                                        <span>Ongkir:</span>
+                                        <span>Rp{{ number_format($infoAktif['ongkir'], 0, ',', '.') }}</span>
+                                    </span>
                                 </div>
                             </div>
 
@@ -365,7 +446,7 @@
                             }
                         }
 
-                        $itemEarning = (int) ($delivery->calculated_earning ?? ($delivery->courier_earning ?? 3000));
+                        $infoSelesai = $resolveJarakDanOngkir($delivery);
 
                         $rawRating = $delivery->courier_rating
                             ?? ($delivery->customer_rating
@@ -393,7 +474,7 @@
                                     Tujuan: <strong class="text-ink">{{ $delivery->delivery_address ?? '-' }}</strong>
                                 </div>
                                 <div class="font-mono-tech text-xs font-bold text-[#065F46]">
-                                    Pendapatan (Ongkir): Rp{{ number_format($itemEarning, 0, ',', '.') }}
+                                    Jarak: {{ $infoSelesai['jarak'] }} &bull; Pendapatan (Ongkir): Rp{{ number_format($infoSelesai['ongkir'], 0, ',', '.') }}
                                 </div>
                             </div>
 
